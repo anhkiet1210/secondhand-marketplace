@@ -19,7 +19,12 @@ Website hỗ trợ người dùng tìm kiếm, đăng bán và mua các sản ph
 * `backend/`: REST API và xử lý nghiệp vụ
 * `docs/`: Đặc tả, thiết kế và kế hoạch kiểm thử
 
-## 4. Thành viên
+## 4. Quản lý dự án
+- **File Excel Quản lý Tiến độ:** [Link Google Sheets Quản Lý Dự Án](https://1drv.ms/x/c/53ad6543abdb782f/IQBIKUS8SU0ZR6uTe0az4FA3AYotkP2E7_CeevCMLQwuStU?e=5N7Pi7)
+- **Tài liệu Yêu cầu (SRS):** [docs/SRS.md](docs/SRS.md)
+- **Quy trình Git Workflow:** [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
+
+## 5. Thành viên
 
 | STT | Thành viên | Vai trò |
 | :--- | :--- | :--- |
@@ -30,6 +35,6 @@ Website hỗ trợ người dùng tìm kiếm, đăng bán và mua các sản ph
 | 5 | TV5 | Backend Core Business |
 | 6 | TV6 | DevOps, Cloud & Email Service |
 
-## 5. Trạng thái
+## 6. Trạng thái
 
 Đang phát triển theo kế hoạch 6 tuần của nhóm.

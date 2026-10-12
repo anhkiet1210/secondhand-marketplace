@@ -1,7 +1,7 @@
 # Tài liệu Đặc tả Yêu cầu (SRS) - Dự án Ứng dụng Mua Bán Đồ Cũ
 
 ## 1. Tổng quan dự án
-- **Tên dự án:** Nền tảng trung gian kết nối người mua và người bán đồ cũ.  
+- **Tên dự án:** Ứng dụng mua bán đỗ cũ  
 - **Mục tiêu:** Giúp sinh viên/người dùng thanh lý đồ dùng không còn nhu cầu (sách, thiết bị điện tử, quần áo) một cách nhanh chóng và an toàn.
 - **Tech Stack:** HTML/CSS/JS (Bootstrap) + Python (Flask) + MySQL.
 
