@@ -1,4 +1,4 @@
-# Second-hand Marketplace
+# Ứng dụng mua bán đồ cũ
 
 ## 1. Giới thiệu
 
