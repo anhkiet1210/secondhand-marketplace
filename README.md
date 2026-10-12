@@ -21,12 +21,14 @@ Website hỗ trợ người dùng tìm kiếm, đăng bán và mua các sản ph
 
 ## 4. Thành viên
 
-* TV1: Project Management, QA, GitHub Administration
-* TV2: Frontend UI/UX
-* TV3: Frontend Logic
-* TV4: Backend Authentication
-* TV5: Backend Core
-* TV6: Cloud, Deployment và API phụ
+| STT | Thành viên | Vai trò |
+| :--- | :--- | :--- |
+| 1 | TV1 | PM / Quản trị dự án & QA |
+| 2 | TV2 | Frontend UI/UX (Bootstrap/Figma) |
+| 3 | TV3 | Frontend Logic & API Integration |
+| 4 | TV4 | Backend Database & Auth |
+| 5 | TV5 | Backend Core Business |
+| 6 | TV6 | DevOps, Cloud & Email Service |
 
 ## 5. Trạng thái
 
