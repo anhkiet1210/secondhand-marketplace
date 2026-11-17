@@ -806,6 +806,325 @@ def get_my_orders(current_user):
     finally:
         conn.close()                            
 
+# 16. API Lấy danh sách sản phẩm do chính người dùng đăng bán (Seller)
+@app.route('/api/seller/products', methods=['GET'])
+@token_required
+def get_seller_products(current_user):
+    seller_id = current_user['user_id']
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            sql = """
+                SELECT 
+                    p.id,
+                    p.title,
+                    p.price,
+                    p.condition_status,
+                    p.status,
+                    p.created_at,
+                    c.name AS category_name,
+                    pi.image_url AS thumbnail
+                FROM PRODUCTS p
+                LEFT JOIN CATEGORIES c ON p.category_id = c.id
+                LEFT JOIN PRODUCT_IMAGES pi ON p.id = pi.product_id AND pi.sort_order = 0
+                WHERE p.seller_id = %s
+                ORDER BY p.created_at DESC
+            """
+            cursor.execute(sql, (seller_id,))
+            products = cursor.fetchall()
+
+            for item in products:
+                item['price'] = float(item['price'])
+                if item['created_at']:
+                    item['created_at'] = item['created_at'].isoformat()
+
+        return jsonify({
+            "status": "success",
+            "products": products
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Lỗi khi tải tin đăng: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 17. API Ẩn / Hiện lại tin đăng của người bán
+@app.route('/api/seller/products/<int:product_id>/visibility', methods=['PATCH'])
+@token_required
+def toggle_product_visibility(current_user, product_id):
+    seller_id = current_user['user_id']
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, status FROM PRODUCTS WHERE id = %s AND seller_id = %s",
+                (product_id, seller_id)
+            )
+            product = cursor.fetchone()
+
+            if not product:
+                return jsonify({"message": "Không tìm thấy tin đăng của bạn!"}), 404
+
+            if product['status'] not in ['active', 'hidden']:
+                return jsonify({
+                    "message": "Chỉ có thể ẩn hoặc hiện lại các tin đang bán (active) hoặc đang ẩn (hidden)!"
+                }), 400
+
+            new_status = 'hidden' if product['status'] == 'active' else 'active'
+            cursor.execute(
+                "UPDATE PRODUCTS SET status = %s WHERE id = %s",
+                (new_status, product_id)
+            )
+            conn.commit()
+
+        msg = "Đã ẩn tin đăng khỏi chợ!" if new_status == 'hidden' else "Đã hiển thị lại tin đăng!"
+        return jsonify({
+            "status": "success",
+            "message": msg,
+            "new_status": new_status
+        }), 200
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"status": "error", "message": f"Lỗi hệ thống: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 18. API Lấy danh sách đơn hàng khách đặt của người bán (Seller)
+@app.route('/api/seller/orders', methods=['GET'])
+@token_required
+def get_seller_orders(current_user):
+    seller_id = current_user['user_id']
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT 
+                    o.id,
+                    o.buyer_id,
+                    u.full_name AS buyer_name,
+                    u.email AS buyer_email,
+                    o.total_amount,
+                    o.status,
+                    o.shipping_name,
+                    o.shipping_phone,
+                    o.shipping_address,
+                    o.created_at
+                FROM ORDERS o
+                JOIN USERS u ON o.buyer_id = u.id
+                WHERE o.seller_id = %s
+                ORDER BY o.created_at DESC
+                """,
+                (seller_id,)
+            )
+            orders = cursor.fetchall()
+
+            for order in orders:
+                order['total_amount'] = float(order['total_amount'])
+                if order['created_at']:
+                    order['created_at'] = order['created_at'].isoformat()
+
+                cursor.execute(
+                    """
+                    SELECT 
+                        oi.id,
+                        oi.product_id,
+                        oi.title_snapshot,
+                        oi.price_snapshot,
+                        pi.image_url AS thumbnail
+                    FROM ORDER_ITEMS oi
+                    LEFT JOIN PRODUCT_IMAGES pi ON oi.product_id = pi.product_id AND pi.sort_order = 0
+                    WHERE oi.order_id = %s
+                    """,
+                    (order['id'],)
+                )
+                items = cursor.fetchall()
+                for item in items:
+                    item['price_snapshot'] = float(item['price_snapshot'])
+                order['items'] = items
+
+        return jsonify({
+            "status": "success",
+            "orders": orders
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Lỗi khi tải đơn bán: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 19. API Cập nhật trạng thái đơn hàng (Xác nhận / Hoàn thành / Hủy đơn)
+@app.route('/api/orders/<int:order_id>/status', methods=['PATCH'])
+@token_required
+def update_order_status(current_user, order_id):
+    data = request.get_json() or {}
+    new_status = data.get('status', '').strip()
+    user_id = current_user['user_id']
+
+    if new_status not in ['confirmed', 'completed', 'cancelled']:
+        return jsonify({"message": "Trạng thái cập nhật không hợp lệ!"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, buyer_id, seller_id, status FROM ORDERS WHERE id = %s FOR UPDATE",
+                (order_id,)
+            )
+            order = cursor.fetchone()
+
+            if not order:
+                return jsonify({"message": "Không tìm thấy đơn hàng!"}), 404
+
+            is_seller = (order['seller_id'] == user_id)
+            is_buyer = (order['buyer_id'] == user_id)
+
+            if not is_seller and not is_buyer:
+                return jsonify({"message": "Bạn không có quyền thao tác trên đơn hàng này!"}), 403
+
+            current_status = order['status']
+            if current_status in ['completed', 'cancelled']:
+                return jsonify({"message": "Đơn hàng đã kết thúc, không thể thay đổi trạng thái!"}), 400
+
+            # Phân quyền chuyển trạng thái
+            if is_buyer and not is_seller:
+                if new_status != 'cancelled' or current_status != 'pending':
+                    return jsonify({"message": "Người mua chỉ có thể hủy đơn khi đơn đang chờ xác nhận!"}), 403
+
+            if is_seller:
+                if new_status == 'confirmed' and current_status != 'pending':
+                    return jsonify({"message": "Chỉ có thể xác nhận đơn đang chờ xử lý!"}), 400
+                if new_status == 'completed' and current_status not in ['pending', 'confirmed']:
+                    return jsonify({"message": "Không thể hoàn tất đơn hàng ở trạng thái hiện tại!"}), 400
+
+            # Cập nhật trạng thái đơn hàng
+            cursor.execute(
+                "UPDATE ORDERS SET status = %s WHERE id = %s",
+                (new_status, order_id)
+            )
+
+            # Nếu hủy đơn -> khôi phục trạng thái 'active' cho các sản phẩm trong đơn
+            if new_status == 'cancelled':
+                cursor.execute("SELECT product_id FROM ORDER_ITEMS WHERE order_id = %s", (order_id,))
+                order_items = cursor.fetchall()
+                for item in order_items:
+                    cursor.execute(
+                        "UPDATE PRODUCTS SET status = 'active' WHERE id = %s",
+                        (item['product_id'],)
+                    )
+
+            conn.commit()
+
+        status_labels = {
+            'confirmed': 'Đã xác nhận đơn hàng!',
+            'completed': 'Đơn hàng đã hoàn thành!',
+            'cancelled': 'Đã hủy đơn hàng và mở bán lại sản phẩm!'
+        }
+        return jsonify({
+            "status": "success",
+            "message": status_labels[new_status]
+        }), 200
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"status": "error", "message": f"Lỗi cập nhật đơn hàng: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 20. API Lấy danh sách tin đăng chờ duyệt dành cho Quản trị viên (Admin)
+@app.route('/api/admin/products', methods=['GET'])
+@token_required
+def get_admin_products(current_user):
+    if current_user.get('role') != 'admin':
+        return jsonify({"message": "Chức năng này chỉ dành cho Quản trị viên (Admin)!"}), 403
+
+    status_filter = request.args.get('status', 'pending').strip()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            where_clause = ""
+            params = []
+            if status_filter and status_filter != 'all':
+                where_clause = "WHERE p.status = %s"
+                params.append(status_filter)
+
+            sql = f"""
+                SELECT 
+                    p.id,
+                    p.title,
+                    p.description,
+                    p.price,
+                    p.condition_status,
+                    p.status,
+                    p.created_at,
+                    c.name AS category_name,
+                    u.full_name AS seller_name,
+                    u.email AS seller_email,
+                    pi.image_url AS thumbnail
+                FROM PRODUCTS p
+                LEFT JOIN CATEGORIES c ON p.category_id = c.id
+                JOIN USERS u ON p.seller_id = u.id
+                LEFT JOIN PRODUCT_IMAGES pi ON p.id = pi.product_id AND pi.sort_order = 0
+                {where_clause}
+                ORDER BY p.created_at ASC
+            """
+            cursor.execute(sql, tuple(params))
+            products = cursor.fetchall()
+
+            for item in products:
+                item['price'] = float(item['price'])
+                if item['created_at']:
+                    item['created_at'] = item['created_at'].isoformat()
+
+        return jsonify({
+            "status": "success",
+            "products": products
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Lỗi tải danh sách duyệt tin: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 21. API Duyệt hoặc Từ chối tin đăng (Admin)
+@app.route('/api/admin/products/<int:product_id>/status', methods=['PATCH'])
+@token_required
+def moderate_product(current_user, product_id):
+    if current_user.get('role') != 'admin':
+        return jsonify({"message": "Chức năng này chỉ dành cho Quản trị viên (Admin)!"}), 403
+
+    data = request.get_json() or {}
+    new_status = data.get('status', '').strip()
+
+    if new_status not in ['active', 'rejected']:
+        return jsonify({"message": "Trạng thái duyệt chỉ chấp nhận 'active' hoặc 'rejected'!"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT id, title FROM PRODUCTS WHERE id = %s", (product_id,))
+            product = cursor.fetchone()
+            if not product:
+                return jsonify({"message": "Không tìm thấy sản phẩm!"}), 404
+
+            cursor.execute(
+                "UPDATE PRODUCTS SET status = %s WHERE id = %s",
+                (new_status, product_id)
+            )
+            conn.commit()
+
+        msg = f"Đã duyệt hiển thị '{product['title']}'!" if new_status == 'active' else f"Đã từ chối tin '{product['title']}'!"
+        return jsonify({
+            "status": "success",
+            "message": msg
+        }), 200
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"status": "error", "message": f"Lỗi khi duyệt tin: {str(e)}"}), 500
+    finally:
+        conn.close()
+
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
     app.run(debug=True, port=port)
