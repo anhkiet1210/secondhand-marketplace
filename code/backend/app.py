@@ -7,9 +7,19 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
 from functools import wraps
+import cloudinary
+import cloudinary.uploader
 
 # 1. Tải các biến môi trường từ tệp .env
 load_dotenv()
+
+# Cấu hình Cloudinary từ biến môi trường
+cloudinary.config(
+    cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
+    api_key=os.getenv('CLOUDINARY_API_KEY'),
+    api_secret=os.getenv('CLOUDINARY_API_SECRET'),
+    secure=True
+)
 
 # 2. Khởi tạo ứng dụng Flask
 app = Flask(__name__)
@@ -1124,6 +1134,68 @@ def moderate_product(current_user, product_id):
         return jsonify({"status": "error", "message": f"Lỗi khi duyệt tin: {str(e)}"}), 500
     finally:
         conn.close()
+
+# 22. API Upload hình ảnh sản phẩm lên Cloudinary (Yêu cầu đăng nhập)
+@app.route('/api/upload', methods=['POST'])
+@token_required
+def upload_images(current_user):
+    if 'images' not in request.files:
+        return jsonify({"message": "Không tìm thấy tệp hình ảnh nào được gửi lên!"}), 400
+
+    files = request.files.getlist('images')
+    # Lọc bỏ các phần tử rỗng
+    valid_files = [f for f in files if f and f.filename.strip() != '']
+
+    if len(valid_files) == 0:
+        return jsonify({"message": "Vui lòng chọn ít nhất 1 hình ảnh!"}), 400
+
+    if len(valid_files) > 3:
+        return jsonify({"message": "Chỉ được phép tải lên tối đa 3 hình ảnh cho mỗi sản phẩm!"}), 400
+
+    allowed_extensions = {'jpg', 'jpeg', 'png', 'webp'}
+    max_file_size = 5 * 1024 * 1024  # 5MB
+
+    # Kiểm tra định dạng và dung lượng trước khi upload
+    for file in valid_files:
+        ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+        if ext not in allowed_extensions:
+            return jsonify({
+                "message": f"Định dạng tệp '{file.filename}' không hợp lệ! Chỉ chấp nhận JPG, PNG, WEBP."
+            }), 400
+
+        file.seek(0, os.SEEK_END)
+        file_size = file.tell()
+        file.seek(0)
+        if file_size > max_file_size:
+            return jsonify({
+                "message": f"Tệp '{file.filename}' vượt quá dung lượng tối đa 5MB!"
+            }), 400
+
+    uploaded_urls = []
+    try:
+        for file in valid_files:
+            result = cloudinary.uploader.upload(
+                file,
+                folder="secondhand_marketplace",
+                resource_type="image",
+                transformation=[
+                    {"width": 1200, "height": 1200, "crop": "limit"},
+                    {"quality": "auto", "fetch_format": "auto"}
+                ]
+            )
+            uploaded_urls.append(result['secure_url'])
+
+        return jsonify({
+            "status": "success",
+            "message": f"Đã tải lên thành công {len(uploaded_urls)} hình ảnh!",
+            "urls": uploaded_urls
+        }), 200
+
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": f"Lỗi khi tải ảnh lên Cloudinary: {str(e)}"
+        }), 500        
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))

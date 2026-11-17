@@ -105,7 +105,13 @@ function getUserRole() {
 }
 
 async function apiFetch(endpoint, options = {}) {
-    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    const isFormData = options.body instanceof FormData;
+    const headers = { ...(options.headers || {}) };
+
+    if (!isFormData && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+    }
+
     const token = getToken();
     if (token) {
         headers['Authorization'] = `Bearer ${token}`;
@@ -463,35 +469,91 @@ async function openProductDetail(productId) {
     }
 }
 
+function handleImagePreview(e) {
+    const container = document.getElementById('image-preview-container');
+    container.innerHTML = '';
+    const files = Array.from(e.target.files);
+
+    if (files.length > 3) {
+        showToast('Chỉ được chọn tối đa 3 hình ảnh!', 'warning');
+        e.target.value = '';
+        return;
+    }
+
+    files.forEach((file, index) => {
+        if (file.size > 5 * 1024 * 1024) {
+            showToast(`Ảnh "${file.name}" vượt quá 5MB, vui lòng chọn ảnh nhẹ hơn!`, 'warning');
+            e.target.value = '';
+            container.innerHTML = '';
+            return;
+        }
+
+        const previewUrl = URL.createObjectURL(file);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'position-relative border rounded overflow-hidden';
+        wrapper.style.width = '88px';
+        wrapper.style.height = '88px';
+        wrapper.innerHTML = `
+            <img src="${previewUrl}" class="w-100 h-100" style="object-fit: cover;">
+            ${index === 0 ? '<span class="badge bg-dark position-absolute bottom-0 start-0 w-100 rounded-0" style="font-size: 0.65rem;">Ảnh bìa</span>' : ''}
+        `;
+        container.appendChild(wrapper);
+    });
+}
+
 async function handleCreateProduct(e) {
     e.preventDefault();
-    const rawImages = document.getElementById('post-images').value;
-    const images = rawImages.split('\n').map(line => line.trim()).filter(Boolean);
+    const fileInput = document.getElementById('post-images-input');
+    const files = Array.from(fileInput.files);
 
-    const payload = {
-        title: document.getElementById('post-title').value,
-        category_id: Number(document.getElementById('post-category').value),
-        condition_status: document.getElementById('post-condition').value,
-        price: Number(document.getElementById('post-price').value),
-        description: document.getElementById('post-description').value,
-        images
-    };
+    if (files.length === 0 || files.length > 3) {
+        showToast('Vui lòng chọn từ 1 đến 3 hình ảnh hợp lệ!', 'warning');
+        return;
+    }
+
+    const submitBtn = document.getElementById('post-submit-btn');
+    submitBtn.disabled = true;
 
     try {
+        // Bước 1: Tải file ảnh lên Cloudinary qua POST /api/upload
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang tải ảnh lên...';
+        const formData = new FormData();
+        files.forEach(file => formData.append('images', file));
+
+        const uploadRes = await apiFetch('/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        // Bước 2: Lưu thông tin sản phẩm kèm danh sách URL thật vừa nhận được
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang đăng tin...';
+        const payload = {
+            title: document.getElementById('post-title').value,
+            category_id: Number(document.getElementById('post-category').value),
+            condition_status: document.getElementById('post-condition').value,
+            price: Number(document.getElementById('post-price').value),
+            description: document.getElementById('post-description').value,
+            images: uploadRes.urls
+        };
+
         const res = await apiFetch('/products', {
             method: 'POST',
             body: JSON.stringify(payload)
         });
+
         bootstrap.Modal.getInstance(document.getElementById('postProductModal')).hide();
         e.target.reset();
+        document.getElementById('image-preview-container').innerHTML = '';
         showToast(res.message, 'success');
 
-        // Nếu đang ở trang Quản lý cá nhân thì tải lại tab Tin đăng của tôi
         if (!document.getElementById('dashboard-view').classList.contains('d-none')) {
             switchDashboardTab('seller-products');
         }
     } catch (err) {
         showToast(err.message, 'danger');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Đăng tin';
     }
 }
 

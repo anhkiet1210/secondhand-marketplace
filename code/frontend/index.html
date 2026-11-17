@@ -178,7 +178,7 @@
         </div>
     </div>
 
-    <!-- MODAL 3: Đăng bán sản phẩm -->
+<!-- MODAL 3: Đăng bán sản phẩm -->
     <div class="modal fade" id="postProductModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -189,16 +189,16 @@
                 <form onsubmit="handleCreateProduct(event)">
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">Tiêu đề sản phẩm *</label>
+                            <label class="form-label fw-semibold">Tiêu đề sản phẩm *</label>
                             <input type="text" id="post-title" class="form-control" required>
                         </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">Danh mục *</label>
+                                <label class="form-label fw-semibold">Danh mục *</label>
                                 <select id="post-category" class="form-select" required></select>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">Tình trạng *</label>
+                                <label class="form-label fw-semibold">Tình trạng *</label>
                                 <select id="post-condition" class="form-select" required>
                                     <option value="like_new">Như mới (Like New)</option>
                                     <option value="good">Tốt (Good)</option>
@@ -208,21 +208,26 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Giá bán (VNĐ) *</label>
+                            <label class="form-label fw-semibold">Giá bán (VNĐ) *</label>
                             <input type="number" id="post-price" class="form-control" min="1000" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Mô tả chi tiết</label>
+                            <label class="form-label fw-semibold">Mô tả chi tiết</label>
                             <textarea id="post-description" class="form-control" rows="3"></textarea>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label">Đường dẫn hình ảnh (Tối đa 3 link, mỗi link 1 dòng) *</label>
-                            <textarea id="post-images" class="form-control" rows="3" placeholder="https://example.com/anh1.jpg" required></textarea>
+                            <label class="form-label fw-semibold">Hình ảnh sản phẩm (Tối đa 3 ảnh, JPG/PNG/WEBP) *</label>
+                            <input type="file" id="post-images-input" class="form-control" 
+                                   accept="image/jpeg,image/png,image/webp" multiple 
+                                   onchange="handleImagePreview(event)" required>
+                            <div class="form-text">Ảnh đầu tiên sẽ được dùng làm ảnh bìa hiển thị ngoài trang chủ.</div>
+                            <!-- Khung xem trước ảnh đã chọn -->
+                            <div id="image-preview-container" class="d-flex gap-2 mt-2 flex-wrap"></div>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
-                        <button type="submit" class="btn btn-warning fw-semibold">Đăng tin</button>
+                        <button type="submit" id="post-submit-btn" class="btn btn-warning fw-semibold">Đăng tin</button>
                     </div>
                 </form>
             </div>
