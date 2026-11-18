@@ -1195,7 +1195,188 @@ def upload_images(current_user):
         return jsonify({
             "status": "error",
             "message": f"Lỗi khi tải ảnh lên Cloudinary: {str(e)}"
-        }), 500        
+        }), 500
+
+# 23. API Lấy chi tiết một tin đăng của chính người bán (phục vụ form Chỉnh sửa)
+@app.route('/api/seller/products/<int:product_id>', methods=['GET'])
+@token_required
+def get_seller_product_detail(current_user, product_id):
+    seller_id = current_user['user_id']
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, category_id, title, description, price, condition_status, status
+                FROM PRODUCTS
+                WHERE id = %s AND seller_id = %s
+                """,
+                (product_id, seller_id)
+            )
+            product = cursor.fetchone()
+
+            if not product:
+                return jsonify({"message": "Không tìm thấy tin đăng của bạn!"}), 404
+
+            cursor.execute(
+                """
+                SELECT id, image_url, sort_order
+                FROM PRODUCT_IMAGES
+                WHERE product_id = %s
+                ORDER BY sort_order ASC
+                """,
+                (product_id,)
+            )
+            images = cursor.fetchall()
+            product['price'] = float(product['price'])
+            product['images'] = images
+
+        return jsonify({
+            "status": "success",
+            "product": product
+        }), 200
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Lỗi hệ thống: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 24. API Chỉnh sửa thông tin & hình ảnh tin đăng (Seller)
+@app.route('/api/products/<int:product_id>', methods=['PUT'])
+@token_required
+def update_product(current_user, product_id):
+    data = request.get_json() or {}
+    seller_id = current_user['user_id']
+
+    title = data.get('title', '').strip()
+    description = data.get('description', '').strip()
+    price = data.get('price')
+    condition_status = data.get('condition_status', '').strip()
+    category_id = data.get('category_id')
+    images = data.get('images')  # Danh sách URL ảnh (1 đến 3 ảnh)
+
+    if not title or price is None or not condition_status or not category_id:
+        return jsonify({
+            "message": "Vui lòng nhập đầy đủ: title, price, condition_status và category_id!"
+        }), 400
+
+    try:
+        price_val = float(price)
+        if price_val <= 0:
+            return jsonify({"message": "Giá sản phẩm phải lớn hơn 0!"}), 400
+    except (ValueError, TypeError):
+        return jsonify({"message": "Giá sản phẩm không hợp lệ!"}), 400
+
+    valid_conditions = ['like_new', 'good', 'fair', 'poor']
+    if condition_status not in valid_conditions:
+        return jsonify({"message": "Tình trạng sản phẩm không hợp lệ!"}), 400
+
+    if not isinstance(images, list) or len(images) == 0 or len(images) > 3:
+        return jsonify({"message": "Sản phẩm phải có từ 1 đến 3 hình ảnh!"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            # 1. Kiểm tra quyền sở hữu và trạng thái hiện tại
+            cursor.execute(
+                "SELECT id, status FROM PRODUCTS WHERE id = %s AND seller_id = %s FOR UPDATE",
+                (product_id, seller_id)
+            )
+            product = cursor.fetchone()
+
+            if not product:
+                return jsonify({"message": "Không tìm thấy sản phẩm hoặc bạn không có quyền chỉnh sửa!"}), 404
+
+            if product['status'] in ['sold', 'reserved']:
+                return jsonify({"message": "Không thể chỉnh sửa sản phẩm đã bán hoặc đang được đặt mua!"}), 400
+
+            # 2. Kiểm tra danh mục tồn tại
+            cursor.execute("SELECT id FROM CATEGORIES WHERE id = %s", (category_id,))
+            if not cursor.fetchone():
+                return jsonify({"message": "Danh mục không tồn tại!"}), 404
+
+            # Nếu tin từng bị từ chối -> chuyển lại 'pending' để Admin duyệt lại
+            new_status = 'pending' if product['status'] == 'rejected' else product['status']
+
+            # 3. Cập nhật bảng PRODUCTS
+            cursor.execute(
+                """
+                UPDATE PRODUCTS
+                SET category_id = %s, title = %s, description = %s,
+                    price = %s, condition_status = %s, status = %s
+                WHERE id = %s
+                """,
+                (category_id, title, description, price_val, condition_status, new_status, product_id)
+            )
+
+            # 4. Cập nhật lại danh sách ảnh trong PRODUCT_IMAGES
+            cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
+            sql_image = "INSERT INTO PRODUCT_IMAGES (product_id, image_url, sort_order) VALUES (%s, %s, %s)"
+            for idx, img_url in enumerate(images):
+                if isinstance(img_url, str) and img_url.strip():
+                    cursor.execute(sql_image, (product_id, img_url.strip(), idx))
+
+            conn.commit()
+
+        msg = "Cập nhật tin đăng thành công!"
+        if product['status'] == 'rejected':
+            msg += " Tin đã được gửi lại để chờ duyệt."
+
+        return jsonify({
+            "status": "success",
+            "message": msg
+        }), 200
+
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"status": "error", "message": f"Lỗi khi cập nhật sản phẩm: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+
+# 25. API Xóa tin đăng của người bán (Seller)
+@app.route('/api/products/<int:product_id>', methods=['DELETE'])
+@token_required
+def delete_product(current_user, product_id):
+    seller_id = current_user['user_id']
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, title, status FROM PRODUCTS WHERE id = %s AND seller_id = %s FOR UPDATE",
+                (product_id, seller_id)
+            )
+            product = cursor.fetchone()
+
+            if not product:
+                return jsonify({"message": "Không tìm thấy sản phẩm hoặc bạn không có quyền xóa!"}), 404
+
+            if product['status'] in ['sold', 'reserved']:
+                return jsonify({"message": "Không thể xóa sản phẩm đã bán hoặc đang có đơn đặt!"}), 400
+
+            # Kiểm tra sản phẩm đã từng nằm trong đơn hàng nào chưa (kể cả đơn đã hủy)
+            cursor.execute("SELECT id FROM ORDER_ITEMS WHERE product_id = %s LIMIT 1", (product_id,))
+            if cursor.fetchone():
+                return jsonify({
+                    "message": "Sản phẩm này đã từng phát sinh giao dịch nên không thể xóa vĩnh viễn. Hãy dùng tính năng 'Ẩn tin'!"
+                }), 400
+
+            # Xóa khỏi giỏ hàng (nếu có người dùng đang lưu) và xóa ảnh liên quan
+            cursor.execute("DELETE FROM CART_ITEMS WHERE product_id = %s", (product_id,))
+            cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
+            cursor.execute("DELETE FROM PRODUCTS WHERE id = %s", (product_id,))
+            conn.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": f"Đã xóa tin đăng '{product['title']}'!"
+        }), 200
+
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"status": "error", "message": f"Lỗi khi xóa sản phẩm: {str(e)}"}), 500
+    finally:
+        conn.close()        
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))

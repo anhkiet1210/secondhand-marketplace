@@ -1,6 +1,9 @@
 const API_BASE = 'http://127.0.0.1:5000/api';
 const PLACEHOLDER_IMG = 'https://placehold.co/400x300/e9ecef/495057?text=Secondhand+Item';
 
+let currentPage = 1;
+let currentEditImages = [];
+
 let selectedCategoryId = '';
 let currentDashboardTab = 'buyer-orders';
 
@@ -343,6 +346,7 @@ async function loadCategories() {
         const res = await apiFetch('/categories');
         const filterContainer = document.getElementById('category-filters');
         const postSelect = document.getElementById('post-category');
+        const editSelect = document.getElementById('edit-category');
 
         res.categories.forEach(cat => {
             const btn = document.createElement('button');
@@ -351,10 +355,14 @@ async function loadCategories() {
             btn.onclick = () => selectCategory(btn, cat.id);
             filterContainer.appendChild(btn);
 
-            const opt = document.createElement('option');
-            opt.value = cat.id;
-            opt.textContent = cat.name;
-            postSelect.appendChild(opt);
+            [postSelect, editSelect].forEach(sel => {
+                if (sel) {
+                    const opt = document.createElement('option');
+                    opt.value = cat.id;
+                    opt.textContent = cat.name;
+                    sel.appendChild(opt);
+                }
+            });
         });
     } catch (err) {
         console.error('Lỗi tải danh mục:', err);
@@ -379,14 +387,18 @@ function handleSearch(e) {
     loadProducts();
 }
 
-async function loadProducts() {
+async function loadProducts(page = 1) {
+    currentPage = page;
     const grid = document.getElementById('product-grid');
+    const paginationNav = document.getElementById('pagination-container');
     grid.innerHTML = '<div class="col-12 text-center py-5 text-muted">Đang tải sản phẩm...</div>';
 
     const params = new URLSearchParams();
     const q = document.getElementById('search-input').value.trim();
     const sort = document.getElementById('sort-select').value;
 
+    params.append('page', currentPage);
+    params.append('limit', 12);
     if (q) params.append('q', q);
     if (selectedCategoryId) params.append('category_id', selectedCategoryId);
     if (sort) params.append('sort', sort);
@@ -395,6 +407,7 @@ async function loadProducts() {
         const res = await apiFetch(`/products?${params.toString()}`);
         if (res.products.length === 0) {
             grid.innerHTML = '<div class="col-12 text-center py-5 text-muted">Không tìm thấy sản phẩm đang bán nào.</div>';
+            if (paginationNav) paginationNav.innerHTML = '';
             return;
         }
 
@@ -421,9 +434,50 @@ async function loadProducts() {
                 </div>
             `;
         }).join('');
+
+        renderPagination(res.pagination);
     } catch (err) {
         grid.innerHTML = `<div class="col-12 text-danger text-center py-4">${err.message}</div>`;
+        if (paginationNav) paginationNav.innerHTML = '';
     }
+}
+
+function renderPagination(pagination) {
+    const nav = document.getElementById('pagination-container');
+    if (!nav) return;
+
+    const { page, total_pages } = pagination;
+    if (total_pages <= 1) {
+        nav.innerHTML = '';
+        return;
+    }
+
+    let itemsHtml = `
+        <li class="page-item ${page <= 1 ? 'disabled' : ''}">
+            <button class="page-link" onclick="changeProductPage(${page - 1})">&laquo; Trước</button>
+        </li>
+    `;
+
+    for (let i = 1; i <= total_pages; i++) {
+        itemsHtml += `
+            <li class="page-item ${i === page ? 'active' : ''}">
+                <button class="page-link" onclick="changeProductPage(${i})">${i}</button>
+            </li>
+        `;
+    }
+
+    itemsHtml += `
+        <li class="page-item ${page >= total_pages ? 'disabled' : ''}">
+            <button class="page-link" onclick="changeProductPage(${page + 1})">Sau &raquo;</button>
+        </li>
+    `;
+
+    nav.innerHTML = `<ul class="pagination shadow-sm mb-0">${itemsHtml}</ul>`;
+}
+
+function changeProductPage(newPage) {
+    loadProducts(newPage);
+    document.getElementById('marketplace-view')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 // --- 3. CHI TIẾT SẢN PHẨM & ĐĂNG BÁN ---
@@ -434,6 +488,18 @@ async function openProductDetail(productId) {
         const cond = formatCondition(p.condition_status);
         const mainImg = p.images.length > 0 ? p.images[0].image_url : PLACEHOLDER_IMG;
 
+        // Render dải ảnh thu nhỏ nếu sản phẩm có từ 2 ảnh trở lên
+        const thumbsHtml = p.images.length > 1
+            ? `<div class="d-flex gap-2 mt-2 justify-content-center">
+                ${p.images.map((img, idx) => `
+                    <img src="${img.image_url}" 
+                         onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';"
+                         class="gallery-thumb ${idx === 0 ? 'active' : ''}" 
+                         onclick="switchDetailImage(this, '${img.image_url}')">
+                `).join('')}
+               </div>`
+            : '';
+
         document.getElementById('product-detail-content').innerHTML = `
             <div class="modal-header">
                 <h5 class="modal-title fw-bold">${p.title}</h5>
@@ -442,8 +508,10 @@ async function openProductDetail(productId) {
             <div class="modal-body">
                 <div class="row g-4">
                     <div class="col-md-6">
-                        <img src="${mainImg}" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';" 
-                             class="img-fluid rounded border w-100" style="max-height: 320px; object-fit: cover;">
+                        <img id="detail-main-img" src="${mainImg}" 
+                             onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';" 
+                             class="img-fluid rounded border w-100" style="height: 320px; object-fit: cover;">
+                        ${thumbsHtml}
                     </div>
                     <div class="col-md-6 d-flex flex-column">
                         <div class="mb-2">
@@ -467,6 +535,16 @@ async function openProductDetail(productId) {
     } catch (err) {
         showToast(err.message, 'danger');
     }
+}
+
+function switchDetailImage(thumbEl, imageUrl) {
+    const mainImg = document.getElementById('detail-main-img');
+    if (mainImg) mainImg.src = imageUrl;
+
+    document.querySelectorAll('#product-detail-content .gallery-thumb').forEach(el => {
+        el.classList.remove('active');
+    });
+    thumbEl.classList.add('active');
 }
 
 function handleImagePreview(e) {
@@ -735,13 +813,23 @@ async function loadSellerProducts() {
         const rows = res.products.map(p => {
             const st = formatProductStatus(p.status);
             const cond = formatCondition(p.condition_status);
-            let actionBtn = '<span class="text-muted small">—</span>';
+            const safeTitle = p.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
+            let actions = [];
             if (p.status === 'active') {
-                actionBtn = `<button class="btn btn-sm btn-outline-secondary" onclick="toggleVisibility(${p.id})"><i class="bi bi-eye-slash me-1"></i>Ẩn tin</button>`;
+                actions.push(`<button class="btn btn-sm btn-outline-secondary" title="Ẩn tin" onclick="toggleVisibility(${p.id})"><i class="bi bi-eye-slash"></i></button>`);
             } else if (p.status === 'hidden') {
-                actionBtn = `<button class="btn btn-sm btn-outline-success" onclick="toggleVisibility(${p.id})"><i class="bi bi-eye me-1"></i>Hiển thị lại</button>`;
+                actions.push(`<button class="btn btn-sm btn-outline-success" title="Hiển thị lại" onclick="toggleVisibility(${p.id})"><i class="bi bi-eye"></i></button>`);
             }
+
+            if (p.status !== 'sold' && p.status !== 'reserved') {
+                actions.push(`<button class="btn btn-sm btn-outline-primary" title="Chỉnh sửa" onclick="openEditProductModal(${p.id})"><i class="bi bi-pencil"></i></button>`);
+                actions.push(`<button class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="confirmDeleteProduct(${p.id}, '${safeTitle}')"><i class="bi bi-trash"></i></button>`);
+            }
+
+            const actionHtml = actions.length > 0
+                ? `<div class="btn-group btn-group-sm">${actions.join('')}</div>`
+                : '<span class="text-muted small">—</span>';
 
             return `
                 <tr>
@@ -757,7 +845,7 @@ async function loadSellerProducts() {
                     <td class="price-text">${formatVND(p.price)}</td>
                     <td><span class="badge ${st.badge}">${st.text}</span></td>
                     <td class="small text-muted">${formatDate(p.created_at)}</td>
-                    <td class="text-end">${actionBtn}</td>
+                    <td class="text-end">${actionHtml}</td>
                 </tr>
             `;
         }).join('');
@@ -783,6 +871,138 @@ async function loadSellerProducts() {
     } catch (err) {
         container.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
     }
+}
+
+async function openEditProductModal(productId) {
+    try {
+        const res = await apiFetch(`/seller/products/${productId}`);
+        const p = res.product;
+
+        document.getElementById('edit-product-id').value = p.id;
+        document.getElementById('edit-title').value = p.title;
+        document.getElementById('edit-category').value = p.category_id;
+        document.getElementById('edit-condition').value = p.condition_status;
+        document.getElementById('edit-price').value = p.price;
+        document.getElementById('edit-description').value = p.description || '';
+
+        // Lưu danh sách URL ảnh hiện tại
+        currentEditImages = p.images.map(img => img.image_url);
+        document.getElementById('edit-images-input').value = '';
+        document.getElementById('edit-new-image-preview').innerHTML = '';
+
+        const currentContainer = document.getElementById('edit-current-images');
+        currentContainer.innerHTML = currentEditImages.map((url, idx) => `
+            <div class="position-relative border rounded overflow-hidden" style="width: 72px; height: 72px;">
+                <img src="${url}" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';" class="w-100 h-100" style="object-fit: cover;">
+                ${idx === 0 ? '<span class="badge bg-dark position-absolute bottom-0 start-0 w-100 rounded-0" style="font-size: 0.6rem;">Ảnh bìa</span>' : ''}
+            </div>
+        `).join('');
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editProductModal')).show();
+    } catch (err) {
+        showToast(err.message, 'danger');
+    }
+}
+
+function handleEditImagePreview(e) {
+    const container = document.getElementById('edit-new-image-preview');
+    container.innerHTML = '';
+    const files = Array.from(e.target.files);
+
+    if (files.length > 3) {
+        showToast('Chỉ được chọn tối đa 3 hình ảnh!', 'warning');
+        e.target.value = '';
+        return;
+    }
+
+    files.forEach((file, index) => {
+        if (file.size > 5 * 1024 * 1024) {
+            showToast(`Ảnh "${file.name}" vượt quá 5MB!`, 'warning');
+            e.target.value = '';
+            container.innerHTML = '';
+            return;
+        }
+        const previewUrl = URL.createObjectURL(file);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'position-relative border border-primary rounded overflow-hidden';
+        wrapper.style.width = '72px';
+        wrapper.style.height = '72px';
+        wrapper.innerHTML = `
+            <img src="${previewUrl}" class="w-100 h-100" style="object-fit: cover;">
+            ${index === 0 ? '<span class="badge bg-primary position-absolute bottom-0 start-0 w-100 rounded-0" style="font-size: 0.6rem;">Ảnh bìa mới</span>' : ''}
+        `;
+        container.appendChild(wrapper);
+    });
+}
+
+async function handleUpdateProduct(e) {
+    e.preventDefault();
+    const productId = document.getElementById('edit-product-id').value;
+    const fileInput = document.getElementById('edit-images-input');
+    const newFiles = Array.from(fileInput.files);
+
+    const submitBtn = document.getElementById('edit-submit-btn');
+    submitBtn.disabled = true;
+
+    try {
+        let finalImages = currentEditImages;
+
+        // Nếu người dùng chọn file ảnh mới -> tải lên Cloudinary trước
+        if (newFiles.length > 0) {
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang tải ảnh mới...';
+            const formData = new FormData();
+            newFiles.forEach(file => formData.append('images', file));
+            const uploadRes = await apiFetch('/upload', { method: 'POST', body: formData });
+            finalImages = uploadRes.urls;
+        }
+
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang lưu...';
+        const payload = {
+            title: document.getElementById('edit-title').value,
+            category_id: Number(document.getElementById('edit-category').value),
+            condition_status: document.getElementById('edit-condition').value,
+            price: Number(document.getElementById('edit-price').value),
+            description: document.getElementById('edit-description').value,
+            images: finalImages
+        };
+
+        const res = await apiFetch(`/products/${productId}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+
+        bootstrap.Modal.getInstance(document.getElementById('editProductModal'))?.hide();
+        showToast(res.message, 'success');
+        loadSellerProducts();
+    } catch (err) {
+        showToast(err.message, 'danger');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Lưu thay đổi';
+    }
+}
+
+function confirmDeleteProduct(productId, title) {
+    document.getElementById('delete-product-title').textContent = `"${title}"`;
+    const confirmBtn = document.getElementById('confirm-delete-btn');
+
+    confirmBtn.onclick = async () => {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Đang xóa...';
+        try {
+            const res = await apiFetch(`/products/${productId}`, { method: 'DELETE' });
+            bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal'))?.hide();
+            showToast(res.message, 'info');
+            loadSellerProducts();
+        } catch (err) {
+            showToast(err.message, 'danger');
+        } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Xóa ngay';
+        }
+    };
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmDeleteModal')).show();
 }
 
 async function toggleVisibility(productId) {
