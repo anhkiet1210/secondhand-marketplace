@@ -21,20 +21,23 @@ cloudinary.config(
     secure=True
 )
 
-# 2. Khởi tạo ứng dụng Flask
+# 2. Khởi tạo ứng dụng Flask, SocketIO và Connection Pooling (TV6)
+from app.database import get_db_connection, get_db_pool, get_db_cursor
+from app.routes.payment import payment_bp
+from app.routes.chat import chat_bp, register_socket_events
+from app.services.cloudinary_service import delete_image_by_public_id, cleanup_orphan_images
+from flask_socketio import SocketIO
+
 app = Flask(__name__)
 CORS(app)
 
-# 3. Hàm tạo kết nối đến MySQL
-def get_db_connection():
-    return pymysql.connect(
-        host=os.getenv('DB_HOST', '127.0.0.1'),
-        port=int(os.getenv('DB_PORT', 3306)),
-        user=os.getenv('DB_USER', 'root'),
-        password=os.getenv('DB_PASSWORD'),
-        database=os.getenv('DB_NAME', 'secondhand_marketplace_db'),
-        cursorclass=pymysql.cursors.DictCursor
-    )
+# Cấu hình WebSockets SocketIO cho tính năng Chat thời gian thực
+socketio = SocketIO(app, cors_allowed_origins="*")
+register_socket_events(socketio)
+
+# Đăng ký các Blueprint tính năng phụ (Thanh toán VietQR/VNPAY và Chat Realtime)
+app.register_blueprint(payment_bp)
+app.register_blueprint(chat_bp)
 
 # Middleware bảo vệ các API yêu cầu đăng nhập
 def token_required(f):
@@ -1361,6 +1364,12 @@ def delete_product(current_user, product_id):
                     "message": "Sản phẩm này đã từng phát sinh giao dịch nên không thể xóa vĩnh viễn. Hãy dùng tính năng 'Ẩn tin'!"
                 }), 400
 
+            # Xóa ảnh rác trên Cloudinary qua public_id trước khi xóa dữ liệu (Thành viên 6)
+            cursor.execute("SELECT public_id FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
+            for img in cursor.fetchall():
+                if img.get('public_id'):
+                    delete_image_by_public_id(img['public_id'])
+
             # Xóa khỏi giỏ hàng (nếu có người dùng đang lưu) và xóa ảnh liên quan
             cursor.execute("DELETE FROM CART_ITEMS WHERE product_id = %s", (product_id,))
             cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
@@ -1380,4 +1389,4 @@ def delete_product(current_user, product_id):
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
-    app.run(debug=True, port=port)
+    socketio.run(app, host='0.0.0.0', debug=True, port=port, allow_unsafe_werkzeug=True)

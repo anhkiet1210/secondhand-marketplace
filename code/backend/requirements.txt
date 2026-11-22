@@ -6,3 +6,7 @@ bcrypt==4.1.2
 cryptography==42.0.5
 cloudinary==1.38.0
 python-dotenv==1.0.1
+DBUtils==3.2.0
+flask-socketio==5.7.2
+requests==2.34.2
+pytest==9.2.0
