@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lịch sử đơn hàng – SecondLife</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="border-bottom bg-white sticky-top">
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="index.html">SecondLife</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Mở menu"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="mainNav">
+          <ul class="navbar-nav me-lg-auto ms-lg-4">
+            <li class="nav-item"><a class="nav-link" href="index.html">Trang chủ</a></li>
+            <li class="nav-item"><a class="nav-link" href="products.html">Sản phẩm</a></li>
+            <li class="nav-item user-only d-none"><a class="nav-link active" aria-current="page" href="orders.html">Đơn hàng</a></li>
+          </ul>
+          <form id="searchForm" class="my-2 my-lg-0 me-lg-3" role="search">
+            <input id="searchInput" name="q" class="form-control" type="search" placeholder="Tìm sản phẩm theo tên" aria-label="Tìm sản phẩm theo tên">
+          </form>
+          <!-- Khách chưa đăng nhập: TV3 ẩn khối này (thêm d-none) khi đã có token -->
+          <div class="guest-only d-flex align-items-center gap-2">
+            <a class="btn btn-link text-body text-decoration-none" href="login.html">Đăng nhập</a>
+            <a class="btn btn-primary" href="sell.html">Đăng bán</a>
+          </div>
+          <!-- Đã đăng nhập: TV3 hiện khối này (bỏ d-none) khi có token -->
+          <div class="user-only d-none d-flex align-items-center gap-2">
+            <a class="btn btn-outline-primary" href="cart.html">Giỏ hàng</a>
+            <a class="btn btn-primary" href="sell.html">Đăng bán</a>
+            <a class="btn btn-link text-body text-decoration-none" href="#">Hồ sơ</a>
+            <button type="button" id="logoutBtn" class="btn btn-link text-body text-decoration-none">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container py-4">
+    <h1 class="mb-4">Lịch sử đơn hàng</h1>
+    <div class="table-responsive">
+      <table id="orderTable" class="table align-middle">
+        <thead>
+          <tr><th>Mã đơn</th><th>Ngày đặt</th><th>Sản phẩm</th><th>Tổng tiền</th><th>Trạng thái</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>#1003</td><td>15/11/2026</td><td>Tủ lạnh Panasonic 188L</td>
+            <td class="price">2.800.000đ</td><td><span class="badge text-bg-warning">Chờ xử lý</span></td>
+          </tr>
+          <tr>
+            <td>#1002</td><td>10/11/2026</td><td>Áo khoác denim</td>
+            <td class="price">250.000đ</td><td><span class="badge text-bg-success">Hoàn thành</span></td>
+          </tr>
+          <tr>
+            <td>#1001</td><td>02/11/2026</td><td>Giáo trình Giải tích 1</td>
+            <td class="price">60.000đ</td><td><span class="badge text-bg-danger">Đã hủy</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="ordersEmpty" class="text-secondary d-none">Bạn chưa có đơn hàng nào.</p>
+  </main>
+
+  <footer class="site-footer py-5">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <h2 class="h5 text-white">Đồ tốt xứng đáng có thêm một vòng đời.</h2>
+          <p class="text-small text-white-50 mb-0">SecondLife giúp bạn mua bán đồ cũ nhanh chóng và an toàn.</p>
+        </div>
+        <div class="col-6 col-lg-2 offset-lg-1">
+          <h3 class="h6 text-white">Khám phá</h3>
+          <ul class="list-unstyled text-small mb-0">
+            <li><a href="#">Sản phẩm</a></li>
+            <li><a href="#">Danh mục</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-lg-2">
+          <h3 class="h6 text-white">Hướng dẫn</h3>
+          <ul class="list-unstyled text-small mb-0">
+            <li><a href="#">Cách mua</a></li>
+            <li><a href="#">Cách bán</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-lg-2">
+          <h3 class="h6 text-white">Về chúng tôi</h3>
+          <ul class="list-unstyled text-small mb-0">
+            <li><a href="#">Giới thiệu</a></li>
+            <li><a href="#">Liên hệ</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="text-small text-white-50 border-top border-secondary pt-3 mt-4 mb-0">© 2026 SecondLife</p>
+    </div>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/toast.js"></script>
+</body>
+</html>
