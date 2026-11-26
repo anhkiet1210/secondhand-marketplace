@@ -1,6 +1,4 @@
 # Thiết kế giao diện (Figma)
 
-Link Figma (chế độ chỉ xem): <DÁN LINK FIGMA VÀO ĐÂY>
+Link Figma (chế độ chỉ xem): https://www.figma.com/design/oCkWMWP15uPivhTaVQKA5N/SecondLife?node-id=0-1&p=f&t=3wtiMNI9xlN8HCCo-0
 
-Ảnh xuất (PNG 2x) bỏ cùng thư mục này: home.png, login.png, register.png, product-list.png,
-product-detail.png, post-item.png, cart-checkout.png, profile-history.png, style-guide.png
