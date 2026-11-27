@@ -7,34 +7,27 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
 from functools import wraps
-import cloudinary
-import cloudinary.uploader
 
 # 1. Tải các biến môi trường từ tệp .env
 load_dotenv()
 
-# Cấu hình Cloudinary từ biến môi trường
-cloudinary.config(
-    cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
-    api_key=os.getenv('CLOUDINARY_API_KEY'),
-    api_secret=os.getenv('CLOUDINARY_API_SECRET'),
-    secure=True
-)
+# 2. Khởi tạo ứng dụng Flask, SocketIO và Connection Pooling (TV6)
+from app.database import get_db_connection, get_db_pool, get_db_cursor
+from app.routes.payment import payment_bp
+from app.routes.chat import chat_bp, register_socket_events
+from app.services.cloudinary_service import upload_image, delete_image_by_public_id, cleanup_orphan_images
+from flask_socketio import SocketIO
 
-# 2. Khởi tạo ứng dụng Flask
 app = Flask(__name__)
 CORS(app)
 
-# 3. Hàm tạo kết nối đến MySQL
-def get_db_connection():
-    return pymysql.connect(
-        host=os.getenv('DB_HOST', '127.0.0.1'),
-        port=int(os.getenv('DB_PORT', 3306)),
-        user=os.getenv('DB_USER', 'root'),
-        password=os.getenv('DB_PASSWORD'),
-        database=os.getenv('DB_NAME', 'secondhand_marketplace_db'),
-        cursorclass=pymysql.cursors.DictCursor
-    )
+# Cấu hình WebSockets SocketIO cho tính năng Chat thời gian thực
+socketio = SocketIO(app, cors_allowed_origins="*")
+register_socket_events(socketio)
+
+# Đăng ký các Blueprint tính năng phụ (Thanh toán VietQR/VNPAY và Chat Realtime)
+app.register_blueprint(payment_bp)
+app.register_blueprint(chat_bp)
 
 # Middleware bảo vệ các API yêu cầu đăng nhập
 def token_required(f):
@@ -286,14 +279,23 @@ def create_product(current_user):
             # Lấy ID của sản phẩm vừa được tạo
             product_id = cursor.lastrowid
 
-            # Thêm danh sách ảnh vào bảng PRODUCT_IMAGES
+            # Thêm danh sách ảnh vào bảng PRODUCT_IMAGES (kèm public_id để dọn dẹp Cloudinary)
             sql_image = """
-                INSERT INTO PRODUCT_IMAGES (product_id, image_url, sort_order)
-                VALUES (%s, %s, %s)
+                INSERT INTO PRODUCT_IMAGES (product_id, image_url, public_id, sort_order)
+                VALUES (%s, %s, %s, %s)
             """
-            for index, img_url in enumerate(images):
-                if isinstance(img_url, str) and img_url.strip():
-                    cursor.execute(sql_image, (product_id, img_url.strip(), index))
+            for index, img in enumerate(images):
+                if isinstance(img, dict):
+                    image_url = (img.get('url') or img.get('image_url') or '').strip()
+                    public_id = img.get('public_id')
+                elif isinstance(img, str):
+                    image_url = img.strip()
+                    public_id = None
+                else:
+                    continue
+
+                if image_url:
+                    cursor.execute(sql_image, (product_id, image_url, public_id, index))
 
             conn.commit()
 
@@ -1143,7 +1145,6 @@ def upload_images(current_user):
         return jsonify({"message": "Không tìm thấy tệp hình ảnh nào được gửi lên!"}), 400
 
     files = request.files.getlist('images')
-    # Lọc bỏ các phần tử rỗng
     valid_files = [f for f in files if f and f.filename.strip() != '']
 
     if len(valid_files) == 0:
@@ -1155,7 +1156,6 @@ def upload_images(current_user):
     allowed_extensions = {'jpg', 'jpeg', 'png', 'webp'}
     max_file_size = 5 * 1024 * 1024  # 5MB
 
-    # Kiểm tra định dạng và dung lượng trước khi upload
     for file in valid_files:
         ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
         if ext not in allowed_extensions:
@@ -1171,24 +1171,21 @@ def upload_images(current_user):
                 "message": f"Tệp '{file.filename}' vượt quá dung lượng tối đa 5MB!"
             }), 400
 
-    uploaded_urls = []
+    uploaded_images = []
     try:
         for file in valid_files:
-            result = cloudinary.uploader.upload(
-                file,
-                folder="secondhand_marketplace",
-                resource_type="image",
-                transformation=[
-                    {"width": 1200, "height": 1200, "crop": "limit"},
-                    {"quality": "auto", "fetch_format": "auto"}
-                ]
-            )
-            uploaded_urls.append(result['secure_url'])
+            result = upload_image(file)
+            if result and result.get('url'):
+                uploaded_images.append({
+                    "url": result['url'],
+                    "public_id": result.get('public_id')
+                })
 
         return jsonify({
             "status": "success",
-            "message": f"Đã tải lên thành công {len(uploaded_urls)} hình ảnh!",
-            "urls": uploaded_urls
+            "message": f"Đã tải lên thành công {len(uploaded_images)} hình ảnh!",
+            "images": uploaded_images,
+            "urls": [img['url'] for img in uploaded_images]
         }), 200
 
     except Exception as e:
@@ -1220,7 +1217,7 @@ def get_seller_product_detail(current_user, product_id):
 
             cursor.execute(
                 """
-                SELECT id, image_url, sort_order
+                SELECT id, image_url, public_id, sort_order
                 FROM PRODUCT_IMAGES
                 WHERE product_id = %s
                 ORDER BY sort_order ASC
@@ -1240,7 +1237,6 @@ def get_seller_product_detail(current_user, product_id):
     finally:
         conn.close()
 
-
 # 24. API Chỉnh sửa thông tin & hình ảnh tin đăng (Seller)
 @app.route('/api/products/<int:product_id>', methods=['PUT'])
 @token_required
@@ -1253,7 +1249,7 @@ def update_product(current_user, product_id):
     price = data.get('price')
     condition_status = data.get('condition_status', '').strip()
     category_id = data.get('category_id')
-    images = data.get('images')  # Danh sách URL ảnh (1 đến 3 ảnh)
+    images = data.get('images')
 
     if not title or price is None or not condition_status or not category_id:
         return jsonify({
@@ -1277,7 +1273,6 @@ def update_product(current_user, product_id):
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            # 1. Kiểm tra quyền sở hữu và trạng thái hiện tại
             cursor.execute(
                 "SELECT id, status FROM PRODUCTS WHERE id = %s AND seller_id = %s FOR UPDATE",
                 (product_id, seller_id)
@@ -1290,15 +1285,12 @@ def update_product(current_user, product_id):
             if product['status'] in ['sold', 'reserved']:
                 return jsonify({"message": "Không thể chỉnh sửa sản phẩm đã bán hoặc đang được đặt mua!"}), 400
 
-            # 2. Kiểm tra danh mục tồn tại
             cursor.execute("SELECT id FROM CATEGORIES WHERE id = %s", (category_id,))
             if not cursor.fetchone():
                 return jsonify({"message": "Danh mục không tồn tại!"}), 404
 
-            # Nếu tin từng bị từ chối -> chuyển lại 'pending' để Admin duyệt lại
             new_status = 'pending' if product['status'] == 'rejected' else product['status']
 
-            # 3. Cập nhật bảng PRODUCTS
             cursor.execute(
                 """
                 UPDATE PRODUCTS
@@ -1309,14 +1301,46 @@ def update_product(current_user, product_id):
                 (category_id, title, description, price_val, condition_status, new_status, product_id)
             )
 
-            # 4. Cập nhật lại danh sách ảnh trong PRODUCT_IMAGES
+            cursor.execute(
+                "SELECT public_id FROM PRODUCT_IMAGES WHERE product_id = %s AND public_id IS NOT NULL",
+                (product_id,)
+            )
+            old_public_ids = {row['public_id'] for row in cursor.fetchall()}
+
+            new_public_ids = set()
+            parsed_images = []
+            for idx, img in enumerate(images):
+                if isinstance(img, dict):
+                    url = (img.get('url') or img.get('image_url') or '').strip()
+                    pid = img.get('public_id')
+                elif isinstance(img, str):
+                    url = img.strip()
+                    pid = None
+                else:
+                    continue
+
+                if url:
+                    parsed_images.append((url, pid, idx))
+                    if pid:
+                        new_public_ids.add(pid)
+
+            removed_public_ids = list(old_public_ids - new_public_ids)
+
             cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
-            sql_image = "INSERT INTO PRODUCT_IMAGES (product_id, image_url, sort_order) VALUES (%s, %s, %s)"
-            for idx, img_url in enumerate(images):
-                if isinstance(img_url, str) and img_url.strip():
-                    cursor.execute(sql_image, (product_id, img_url.strip(), idx))
+            sql_image = """
+                INSERT INTO PRODUCT_IMAGES (product_id, image_url, public_id, sort_order)
+                VALUES (%s, %s, %s, %s)
+            """
+            for url, pid, idx in parsed_images:
+                cursor.execute(sql_image, (product_id, url, pid, idx))
 
             conn.commit()
+
+        for pid in removed_public_ids:
+            try:
+                delete_image_by_public_id(pid)
+            except Exception as e:
+                print(f"Cảnh báo: Không thể xóa ảnh Cloudinary ({pid}): {e}")
 
         msg = "Cập nhật tin đăng thành công!"
         if product['status'] == 'rejected':
@@ -1332,7 +1356,6 @@ def update_product(current_user, product_id):
         return jsonify({"status": "error", "message": f"Lỗi khi cập nhật sản phẩm: {str(e)}"}), 500
     finally:
         conn.close()
-
 
 # 25. API Xóa tin đăng của người bán (Seller)
 @app.route('/api/products/<int:product_id>', methods=['DELETE'])
@@ -1361,6 +1384,12 @@ def delete_product(current_user, product_id):
                     "message": "Sản phẩm này đã từng phát sinh giao dịch nên không thể xóa vĩnh viễn. Hãy dùng tính năng 'Ẩn tin'!"
                 }), 400
 
+            # Xóa ảnh rác trên Cloudinary qua public_id trước khi xóa dữ liệu (Thành viên 6)
+            cursor.execute("SELECT public_id FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
+            for img in cursor.fetchall():
+                if img.get('public_id'):
+                    delete_image_by_public_id(img['public_id'])
+
             # Xóa khỏi giỏ hàng (nếu có người dùng đang lưu) và xóa ảnh liên quan
             cursor.execute("DELETE FROM CART_ITEMS WHERE product_id = %s", (product_id,))
             cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
@@ -1380,4 +1409,4 @@ def delete_product(current_user, product_id):
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
-    app.run(debug=True, port=port)
+    socketio.run(app, host='0.0.0.0', debug=True, port=port, allow_unsafe_werkzeug=True)

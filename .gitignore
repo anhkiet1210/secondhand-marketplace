@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+database/backups/*.sql
+.pytest_cache/
+

@@ -223,15 +223,19 @@ function renderNavbarAuth() {
             : '';
 
         container.innerHTML = `
-            <button class="btn btn-warning btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#postProductModal">
-                <i class="bi bi-plus-circle me-1"></i>Đăng bán
+            <button class="btn btn-warning btn-sm fw-semibold rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#postProductModal">
+                <i class="bi bi-plus-circle-fill me-1"></i>Đăng bán
             </button>
-            <button class="btn btn-outline-light btn-sm position-relative" onclick="openCartModal()">
+            <button class="btn btn-outline-light btn-sm rounded-pill px-3 position-relative" onclick="openConversationsList()" title="Tin nhắn trực tiếp">
+                <i class="bi bi-chat-dots-fill"></i>
+                <span id="unread-chat-badge" class="badge bg-danger ms-1 d-none">0</span>
+            </button>
+            <button class="btn btn-outline-light btn-sm rounded-pill px-3 position-relative" onclick="openCartModal()">
                 <i class="bi bi-cart3"></i> Giỏ hàng
                 <span id="cart-badge" class="badge bg-danger ms-1">0</span>
             </button>
             <div class="dropdown">
-                <button class="btn btn-light btn-sm fw-semibold dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown">
+                <button class="btn btn-light btn-sm fw-semibold rounded-pill px-3 dropdown-toggle d-flex align-items-center gap-1" data-bs-toggle="dropdown">
                     <span class="badge rounded-pill bg-success p-1"></span>
                     <i class="bi bi-person-circle"></i>
                     <span>${user.full_name}</span>
@@ -524,9 +528,14 @@ async function openProductDetail(productId) {
                             <div><strong>Người bán:</strong> ${p.seller.full_name}</div>
                             <div><strong>Điện thoại:</strong> ${p.seller.phone || 'Chưa cập nhật'}</div>
                         </div>
-                        <button class="btn btn-warning fw-bold mt-auto w-100" onclick="addToCart(${p.id})">
-                            <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ hàng
-                        </button>
+                        <div class="d-flex gap-2 mt-auto">
+                            <button class="btn btn-warning fw-bold flex-grow-1 rounded-pill" onclick="addToCart(${p.id})">
+                                <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ hàng
+                            </button>
+                            <button class="btn btn-outline-dark fw-semibold rounded-pill px-3" onclick="openChatWithSeller(${p.seller.id}, '${(p.seller.full_name || 'Người bán').replace(/'/g, "\\'")}', ${p.id}, '${(p.title || '').replace(/'/g, "\\'")}')">
+                                <i class="bi bi-chat-dots-fill text-primary me-1"></i>Chat
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -730,6 +739,14 @@ async function handleCheckout(e) {
         e.target.reset();
         updateCartBadge();
         loadProducts();
+
+        // Tự động mở Modal Thanh toán VietQR nếu có đơn hàng tạo thành công (Thành viên 6)
+        if (res.created_orders && res.created_orders.length > 0) {
+            const firstOrderId = res.created_orders[0].order_id;
+            setTimeout(() => {
+                openPaymentModal(firstOrderId);
+            }, 600);
+        }
     } catch (err) {
         showToast(err.message, 'danger');
     }
@@ -751,8 +768,11 @@ async function loadBuyerOrders() {
 
         container.innerHTML = res.orders.map(order => {
             const st = formatOrderStatus(order.status);
+            const payBtn = order.status === 'pending'
+                ? `<button class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" onclick="openPaymentModal(${order.id})"><i class="bi bi-qr-code me-1"></i>Thanh toán VietQR</button>`
+                : '';
             const cancelBtn = order.status === 'pending'
-                ? `<button class="btn btn-sm btn-outline-danger" onclick="changeOrderStatus(${order.id}, 'cancelled')">Hủy đơn</button>`
+                ? `<button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="changeOrderStatus(${order.id}, 'cancelled')">Hủy đơn</button>`
                 : '';
 
             const itemsHtml = order.items.map(it => `
@@ -784,9 +804,10 @@ async function loadBuyerOrders() {
                             <div class="small text-muted">
                                 <i class="bi bi-geo-alt me-1"></i>Nhận hàng: <strong>${order.shipping_name}</strong> (${order.shipping_phone}) — ${order.shipping_address}
                             </div>
-                            <div class="d-flex align-items-center gap-3">
+                            <div class="d-flex align-items-center gap-2">
+                                ${payBtn}
                                 ${cancelBtn}
-                                <div>Tổng tiền: <span class="price-text">${formatVND(order.total_amount)}</span></div>
+                                <div class="ms-2">Tổng tiền: <span class="price-text">${formatVND(order.total_amount)}</span></div>
                             </div>
                         </div>
                     </div>
@@ -1188,4 +1209,327 @@ async function moderateProduct(productId, status) {
     } catch (err) {
         showToast(err.message, 'danger');
     }
+}
+
+
+// =========================================================================
+// --- CÁC TÍNH NĂNG NÂNG CAO CỦA THÀNH VIÊN 6 (DevOps, Cloud & Extra APIs) ---
+// 1. Thanh toán Chuyển khoản VietQR Sandbox & Webhook tự động
+// 2. Chat thời gian thực Người mua - Người bán qua WebSockets (Socket.IO)
+// =========================================================================
+
+let currentActiveChatPartner = null;
+let currentActiveChatProduct = null;
+let currentPayingOrderId = null;
+let socket = null;
+
+// Khởi tạo Socket.IO Client
+function initSocketIO() {
+    if (typeof io === 'undefined') return;
+    const user = getCurrentUser();
+    if (!user) return;
+
+    if (!socket) {
+        socket = io('http://127.0.0.1:5000', {
+            transports: ['websocket', 'polling']
+        });
+
+        socket.on('connect', () => {
+            console.log('[Socket.IO] Connected to WebSocket server.');
+            socket.emit('join_user_room', { user_id: user.user_id || user.id });
+        });
+
+        socket.on('receive_message', (msg) => {
+            // Nếu đang mở đúng khung chat với người gửi thì append tin nhắn
+            if (currentActiveChatPartner && 
+               (msg.sender_id === currentActiveChatPartner.id || msg.receiver_id === currentActiveChatPartner.id)) {
+                appendChatMessage(msg);
+            }
+            updateUnreadChatBadge();
+        });
+
+        socket.on('new_message_notification', (msg) => {
+            showToast(`Bạn có tin nhắn mới từ người dùng #${msg.sender_id}: "${msg.content.substring(0, 30)}..."`, 'info');
+            updateUnreadChatBadge();
+        });
+    }
+}
+
+// Gọi kết nối Socket khi trang web tải xong
+document.addEventListener('DOMContentLoaded', () => {
+    initSocketIO();
+    updateUnreadChatBadge();
+});
+
+// Cập nhật số lượng tin nhắn chưa đọc trên Navbar
+async function updateUnreadChatBadge() {
+    const badge = document.getElementById('unread-chat-badge');
+    if (!badge || !getToken()) return;
+
+    try {
+        const res = await apiFetch('/chat/conversations');
+        let totalUnread = 0;
+        if (res.conversations) {
+            totalUnread = res.conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+        }
+        if (totalUnread > 0) {
+            badge.textContent = totalUnread;
+            badge.classList.remove('d-none');
+        } else {
+            badge.classList.add('d-none');
+        }
+    } catch (e) {
+        // Bỏ qua nếu chưa đăng nhập
+    }
+}
+
+// --- 1. LUỒNG THANH TOÁN VIETQR ---
+
+// Mở Modal Thanh toán VietQR
+async function openPaymentModal(orderId) {
+    currentPayingOrderId = orderId;
+    try {
+        const res = await apiFetch('/payment/create-qr', {
+            method: 'POST',
+            body: JSON.stringify({ order_id: orderId })
+        });
+
+        const data = res.data;
+        document.getElementById('vietqr-image').src = data.qr_url;
+        document.getElementById('vietqr-bank-name').textContent = 'MBBank (Ngân hàng Quân Đội)';
+        document.getElementById('vietqr-account-no').textContent = data.account_no;
+        document.getElementById('vietqr-amount').textContent = formatVND(data.amount);
+        document.getElementById('vietqr-content').textContent = data.payment_content;
+
+        const modal = new bootstrap.Modal(document.getElementById('vietqrPaymentModal'));
+        modal.show();
+    } catch (err) {
+        showToast(err.message, 'danger');
+    }
+}
+
+// Giả lập thanh toán thành công (dành cho Demo và Chấm điểm)
+async function handleSimulatePayment() {
+    if (!currentPayingOrderId) return;
+    const btn = document.getElementById('btn-simulate-pay');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Đang xử lý Webhook...';
+
+    try {
+        const res = await apiFetch('/payment/simulate-success', {
+            method: 'POST',
+            body: JSON.stringify({ order_id: currentPayingOrderId })
+        });
+
+        showToast(res.message, 'success');
+        bootstrap.Modal.getInstance(document.getElementById('vietqrPaymentModal')).hide();
+
+        // Refresh dữ liệu đơn hàng
+        if (currentDashboardTab === 'buyer-orders') {
+            loadBuyerOrders();
+        } else {
+            showDashboardView('buyer-orders');
+        }
+    } catch (err) {
+        showToast(err.message, 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> ⚡ Giả lập Quét mã / Chuyển khoản thành công';
+    }
+}
+
+// Tiện ích sao chép văn bản
+function copyText(elementId) {
+    const text = document.getElementById(elementId).innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        showToast(`Đã sao chép: ${text}`, 'info');
+    }).catch(() => {
+        showToast('Không thể sao chép!', 'warning');
+    });
+}
+
+// --- 2. LUỒNG CHAT THỜI GIAN THỰC (SOCKET.IO) ---
+
+// Mở khung Chat với người bán từ trang chi tiết sản phẩm
+function openChatWithSeller(sellerId, sellerName, productId, productTitle) {
+    const currentUser = getCurrentUser();
+    if (!currentUser) {
+        showToast('Vui lòng đăng nhập để chat với người bán!', 'warning');
+        new bootstrap.Modal(document.getElementById('authModal')).show();
+        return;
+    }
+
+    if (sellerId === currentUser.user_id || sellerId === currentUser.id) {
+        showToast('Bạn không thể tự chat với chính mình!', 'info');
+        return;
+    }
+
+    // Đóng modal chi tiết sản phẩm nếu đang mở
+    const prodModal = bootstrap.Modal.getInstance(document.getElementById('productDetailModal'));
+    if (prodModal) prodModal.hide();
+
+    currentActiveChatPartner = { id: sellerId, name: sellerName };
+    currentActiveChatProduct = { id: productId, title: productTitle };
+
+    document.getElementById('chat-partner-name').textContent = sellerName;
+    document.getElementById('chat-product-hint').textContent = productTitle ? `Trao đổi về: ${productTitle}` : '';
+
+    initSocketIO();
+    if (socket) {
+        socket.emit('join_chat', {
+            user_id: currentUser.user_id || currentUser.id,
+            partner_id: sellerId
+        });
+    }
+
+    loadChatHistory(sellerId);
+    new bootstrap.Modal(document.getElementById('chatModal')).show();
+}
+
+// Tải lịch sử tin nhắn
+async function loadChatHistory(partnerId) {
+    const container = document.getElementById('chat-messages');
+    container.innerHTML = '<div class="text-center py-4 text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Đang tải tin nhắn...</div>';
+
+    try {
+        const res = await apiFetch(`/chat/history/${partnerId}`);
+        container.innerHTML = '';
+
+        if (!res.messages || res.messages.length === 0) {
+            container.innerHTML = '<div class="text-center py-5 text-muted small"><i class="bi bi-chat-heart fs-3 d-block text-warning mb-2"></i>Bắt đầu cuộc trò chuyện với người bán ngay!</div>';
+            return;
+        }
+
+        const myId = getCurrentUser().user_id || getCurrentUser().id;
+        res.messages.forEach(msg => {
+            const isMine = msg.sender_id === myId;
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble ${isMine ? 'mine' : 'partner'}`;
+            bubble.innerHTML = `
+                <div>${escapeHtml(msg.content)}</div>
+                <div class="chat-time text-end ${isMine ? 'text-white-50' : 'text-muted'}">${msg.created_at ? msg.created_at.substring(11, 16) : ''}</div>
+            `;
+            container.appendChild(bubble);
+        });
+
+        container.scrollTop = container.scrollHeight;
+    } catch (err) {
+        container.innerHTML = `<div class="alert alert-danger py-2 small">${err.message}</div>`;
+    }
+}
+
+// Thêm tin nhắn mới vào khung chat
+function appendChatMessage(msg) {
+    const container = document.getElementById('chat-messages');
+    if (!container) return;
+
+    // Xóa lời nhắn rỗng nếu có
+    const emptyNotice = container.querySelector('.text-muted');
+    if (emptyNotice && emptyNotice.textContent.includes('Bắt đầu cuộc trò chuyện')) {
+        container.innerHTML = '';
+    }
+
+    const myId = getCurrentUser().user_id || getCurrentUser().id;
+    const isMine = msg.sender_id === myId;
+    const bubble = document.createElement('div');
+    bubble.className = `chat-bubble ${isMine ? 'mine' : 'partner'}`;
+    bubble.innerHTML = `
+        <div>${escapeHtml(msg.content)}</div>
+        <div class="chat-time text-end ${isMine ? 'text-white-50' : 'text-muted'}">${msg.created_at ? msg.created_at.substring(11, 16) : ''}</div>
+    `;
+    container.appendChild(bubble);
+    container.scrollTop = container.scrollHeight;
+}
+
+// Xử lý gửi tin nhắn
+async function handleSendChatMessage(e) {
+    e.preventDefault();
+    if (!currentActiveChatPartner) return;
+
+    const input = document.getElementById('chat-input');
+    const content = input.value.trim();
+    if (!content) return;
+
+    const currentUser = getCurrentUser();
+    const myId = currentUser.user_id || currentUser.id;
+
+    const payload = {
+        sender_id: myId,
+        receiver_id: currentActiveChatPartner.id,
+        product_id: currentActiveChatProduct ? currentActiveChatProduct.id : null,
+        content: content
+    };
+
+    // Nếu có WebSocket thì gửi qua WebSocket, ngược lại gửi REST API fallback
+    if (socket && socket.connected) {
+        socket.emit('send_realtime_message', payload);
+        input.value = '';
+    } else {
+        try {
+            const res = await apiFetch('/chat/send', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            input.value = '';
+            appendChatMessage(res.data);
+        } catch (err) {
+            showToast(err.message, 'danger');
+        }
+    }
+}
+
+// Mở danh sách các cuộc trò chuyện gần đây
+async function openConversationsList() {
+    const user = getCurrentUser();
+    if (!user) {
+        showToast('Vui lòng đăng nhập để xem tin nhắn!', 'warning');
+        new bootstrap.Modal(document.getElementById('authModal')).show();
+        return;
+    }
+
+    const container = document.getElementById('conversations-list');
+    container.innerHTML = '<div class="text-center py-4 text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Đang tải danh sách...</div>';
+
+    new bootstrap.Modal(document.getElementById('conversationsModal')).show();
+
+    try {
+        const res = await apiFetch('/chat/conversations');
+        if (!res.conversations || res.conversations.length === 0) {
+            container.innerHTML = '<div class="text-center py-4 text-muted small"><i class="bi bi-inbox fs-3 d-block text-muted mb-2"></i>Chưa có cuộc trò chuyện nào.</div>';
+            return;
+        }
+
+        container.innerHTML = res.conversations.map(c => `
+            <button class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 border-0 border-bottom" onclick="selectConversation(${c.partner_id}, '${escapeHtml(c.partner_name)}')">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge bg-primary-subtle text-primary p-2 rounded-circle"><i class="bi bi-person fs-5"></i></span>
+                    <div>
+                        <div class="fw-bold">${escapeHtml(c.partner_name)}</div>
+                        <small class="text-muted text-truncate d-block" style="max-width: 240px;">${escapeHtml(c.last_message || '')}</small>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block" style="font-size: 0.72rem;">${c.last_time ? c.last_time.substring(11, 16) : ''}</small>
+                    ${c.unread_count > 0 ? `<span class="badge rounded-pill bg-danger">${c.unread_count}</span>` : ''}
+                </div>
+            </button>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<div class="alert alert-danger py-2 small">${err.message}</div>`;
+    }
+}
+
+function selectConversation(partnerId, partnerName) {
+    bootstrap.Modal.getInstance(document.getElementById('conversationsModal')).hide();
+    openChatWithSeller(partnerId, partnerName, null, '');
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
