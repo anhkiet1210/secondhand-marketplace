@@ -188,10 +188,6 @@ def payment_webhook():
 @payment_bp.route('/simulate-success', methods=['POST'])
 @token_required
 def simulate_payment_success(current_user):
-    """
-    API giả lập thanh toán thành công - Phục vụ chấm điểm và Demo đồ án với Giảng viên.
-    Chỉ cần nhấn nút 'Giả lập thanh toán' trên giao diện là hệ thống lập tức chốt đơn!
-    """
     data = request.get_json() or {}
     order_id = data.get('order_id')
 
@@ -205,14 +201,18 @@ def simulate_payment_success(current_user):
             if not order:
                 return jsonify({"status": "error", "message": "Không tìm thấy đơn hàng!"}), 404
 
-            # Cập nhật hoặc tạo bản ghi payment thành công
+            if order['buyer_id'] != current_user['user_id'] and current_user['role'] != 'admin':
+                return jsonify({"status": "error", "message": "Bạn không có quyền thao tác trên đơn hàng này!"}), 403
+
+            if order['status'] in ['confirmed', 'completed', 'cancelled']:
+                return jsonify({"status": "error", "message": "Đơn hàng không ở trạng thái chờ thanh toán!"}), 400
+
             cursor.execute("""
                 INSERT INTO PAYMENTS (order_id, payment_method, transaction_code, amount, status)
                 VALUES (%s, 'vietqr', %s, %s, 'completed')
                 ON DUPLICATE KEY UPDATE status = 'completed'
             """, (order_id, f"SIMULATED_{order_id}_{int(datetime.datetime.now().timestamp())}", order['total_amount']))
 
-            # Đổi trạng thái đơn hàng sang confirmed
             cursor.execute("UPDATE ORDERS SET status = 'confirmed' WHERE id = %s", (order_id,))
 
             return jsonify({

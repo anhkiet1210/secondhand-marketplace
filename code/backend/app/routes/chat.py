@@ -133,7 +133,6 @@ def get_chat_history(current_user, partner_id):
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
-
 @chat_bp.route('/send', methods=['POST'])
 @token_required
 def send_message_api(current_user):
@@ -173,13 +172,43 @@ def send_message_api(current_user):
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
-
 def register_socket_events(socketio):
-    """Đăng ký các sự kiện WebSocket Socket.IO."""
+    """Đăng ký các sự kiện WebSocket Socket.IO đã xác thực JWT."""
+    connected_users = {}
+
+    @socketio.on('connect')
+    def handle_connect(auth=None):
+        token = None
+        if isinstance(auth, dict) and auth.get('token'):
+            token = auth.get('token')
+        elif request.args.get('token'):
+            token = request.args.get('token')
+
+        if not token:
+            return False
+
+        if token.startswith('Bearer '):
+            token = token.split(' ')[1]
+
+        jwt_secret = os.getenv('JWT_SECRET') or os.getenv('JWT_SECRET_KEY')
+        try:
+            payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
+            user_id = payload.get('user_id')
+            if not user_id:
+                return False
+
+            connected_users[request.sid] = int(user_id)
+            join_room(f"user_{user_id}")
+        except Exception:
+            return False
+
+    @socketio.on('disconnect')
+    def handle_disconnect():
+        connected_users.pop(request.sid, None)
 
     @socketio.on('join_user_room')
-    def handle_join_user_room(data):
-        user_id = data.get('user_id')
+    def handle_join_user_room(data=None):
+        user_id = connected_users.get(request.sid)
         if user_id:
             room = f"user_{user_id}"
             join_room(room)
@@ -187,8 +216,8 @@ def register_socket_events(socketio):
 
     @socketio.on('join_chat')
     def handle_join_chat(data):
-        user1 = data.get('user_id')
-        user2 = data.get('partner_id')
+        user1 = connected_users.get(request.sid)
+        user2 = data.get('partner_id') if isinstance(data, dict) else None
         if user1 and user2:
             room = get_room_id(user1, user2)
             join_room(room)
@@ -196,13 +225,20 @@ def register_socket_events(socketio):
 
     @socketio.on('send_realtime_message')
     def handle_send_realtime_message(data):
-        sender_id = data.get('sender_id')
+        sender_id = connected_users.get(request.sid)
+        if not sender_id or not isinstance(data, dict):
+            return
+
         receiver_id = data.get('receiver_id')
         content = (data.get('content') or '').strip()
         product_id = data.get('product_id')
 
-        if not sender_id or not receiver_id or not content:
+        if not receiver_id or not content:
             emit('error_message', {"message": "Dữ liệu tin nhắn không hợp lệ!"})
+            return
+
+        if int(receiver_id) == sender_id:
+            emit('error_message', {"message": "Không thể gửi tin nhắn cho chính mình!"})
             return
 
         try:
@@ -216,17 +252,14 @@ def register_socket_events(socketio):
                 msg_data = {
                     "id": msg_id,
                     "sender_id": sender_id,
-                    "receiver_id": receiver_id,
+                    "receiver_id": int(receiver_id),
                     "content": content,
                     "product_id": product_id,
                     "created_at": datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 }
 
-                # Gửi tới Room chung của 2 người
                 room = get_room_id(sender_id, receiver_id)
                 emit('receive_message', msg_data, room=room)
-
-                # Gửi thông báo tới kênh riêng của người nhận nếu đang ở màn hình khác
                 emit('new_message_notification', msg_data, room=f"user_{receiver_id}")
 
         except Exception as e:
