@@ -1,0 +1,16 @@
+/* Base */
+@import "./base/variables.css";
+@import "./base/global.css";
+
+/* Layout */
+@import "./layout/navbar.css";
+@import "./layout/footer.css";
+
+/* Components */
+@import "./components/forms-buttons.css";
+@import "./components/product-card.css";
+@import "./components/modals.css";
+
+/* Pages */
+@import "./pages/catalog.css";
+@import "./pages/dashboard.css";

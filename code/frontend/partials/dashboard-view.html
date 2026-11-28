@@ -1,0 +1,49 @@
+<section id="dashboard-view" class="container d-none">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Quản lý tài khoản</h1>
+      <p class="text-muted small mb-0" id="dashboard-user-subtitle">Theo dõi tin đăng và đơn hàng của bạn</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn rm-btn-outline btn-sm" id="btn-back-marketplace">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại gian hàng
+      </button>
+      <button type="button" class="btn rm-btn-primary btn-sm" id="btn-dashboard-sell">
+        <i class="bi bi-plus-lg me-1"></i>Đăng sản phẩm mới
+      </button>
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs rm-dashboard-tabs mb-4" id="dashboardTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-my-products" data-bs-toggle="tab"
+        data-bs-target="#pane-my-products" type="button" role="tab">
+        <i class="bi bi-box-seam me-1"></i>Sản phẩm của tôi
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-buy-orders" data-bs-toggle="tab"
+        data-bs-target="#pane-buy-orders" type="button" role="tab">
+        <i class="bi bi-bag-check me-1"></i>Đơn mua
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-sell-orders" data-bs-toggle="tab"
+        data-bs-target="#pane-sell-orders" type="button" role="tab">
+        <i class="bi bi-receipt me-1"></i>Đơn bán
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="pane-my-products" role="tabpanel">
+      <div class="row g-3" id="dashboard-products-list"></div>
+    </div>
+    <div class="tab-pane fade" id="pane-buy-orders" role="tabpanel">
+      <div class="d-flex flex-column gap-3" id="dashboard-buy-orders"></div>
+    </div>
+    <div class="tab-pane fade" id="pane-sell-orders" role="tabpanel">
+      <div class="d-flex flex-column gap-3" id="dashboard-sell-orders"></div>
+    </div>
+  </div>
+</section>

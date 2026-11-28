@@ -1,0 +1,16 @@
+:root {
+  --rm-primary: #2563eb;
+  --rm-primary-hover: #1d4ed8;
+  --rm-dark: #0f172a;
+  --rm-text: #1e293b;
+  --rm-muted: #64748b;
+  --rm-bg: #f8fafc;
+  --rm-surface: #ffffff;
+  --rm-border: #e2e8f0;
+  --rm-danger: #dc2626;
+  --rm-success: #16a34a;
+  --rm-radius: 12px;
+  --rm-radius-sm: 8px;
+  --rm-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --rm-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+}

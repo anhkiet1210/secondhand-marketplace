@@ -1,0 +1,73 @@
+<!-- Cart & Checkout Modal -->
+<div class="modal fade" id="cartModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-cart3 me-2"></i>Giỏ hàng</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div id="cart-items-list" class="d-flex flex-column gap-3 mb-3"></div>
+
+        <div class="d-flex justify-content-between align-items-center py-3 border-top border-bottom mb-3">
+          <span class="fw-semibold">Tổng thanh toán</span>
+          <span class="fs-5 fw-bold text-primary" id="cart-total">0₫</span>
+        </div>
+
+        <form id="checkout-form">
+          <div class="mb-3">
+            <label for="checkout-address" class="form-label small fw-medium">Địa chỉ nhận hàng</label>
+            <input type="text" class="form-control rm-input" id="checkout-address" required
+              placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+          </div>
+          <div class="mb-3">
+            <label for="checkout-note" class="form-label small fw-medium">Ghi chú (tùy chọn)</label>
+            <input type="text" class="form-control rm-input" id="checkout-note" placeholder="Giao giờ hành chính..." />
+          </div>
+          <button type="submit" class="btn rm-btn-primary w-100" id="btn-checkout-submit">
+            Đặt hàng &amp; Tạo mã VietQR
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VietQR Payment Modal -->
+<div class="modal fade" id="vietqrModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Thanh toán VietQR</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="vietqr-card text-center">
+          <p class="small text-muted mb-2">Quét mã bằng ứng dụng ngân hàng để thanh toán đơn <strong id="vietqr-order-code"></strong></p>
+          <img id="vietqr-img" src="" alt="Mã VietQR" class="vietqr-img mb-3" />
+          <div class="vietqr-details text-start">
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted small">Ngân hàng</span>
+              <strong class="small" id="vietqr-bank">MB Bank</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted small">Số tài khoản</span>
+              <strong class="small" id="vietqr-account">0123456789</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom">
+              <span class="text-muted small">Số tiền</span>
+              <strong class="small text-primary" id="vietqr-amount">0₫</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1">
+              <span class="text-muted small">Nội dung CK</span>
+              <strong class="small" id="vietqr-content">RM-ORDER</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn rm-btn-primary w-100" data-bs-dismiss="modal">Tôi đã chuyển khoản</button>
+      </div>
+    </div>
+  </div>
+</div>

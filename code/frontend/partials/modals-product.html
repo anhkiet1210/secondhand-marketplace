@@ -1,0 +1,142 @@
+<!-- Product Detail Modal -->
+<div class="modal fade" id="productDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content rm-modal">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Chi tiết sản phẩm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-md-6">
+            <div class="rm-detail-img-wrap">
+              <img id="detail-image" src="" alt="Sản phẩm" class="w-100 h-100 object-fit-cover" />
+            </div>
+          </div>
+          <div class="col-md-6 d-flex flex-column">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <span class="badge rm-cat-badge" id="detail-category">Danh mục</span>
+              <span id="detail-condition"></span>
+            </div>
+            <h4 class="fw-bold mb-2" id="detail-title"></h4>
+            <div class="rm-detail-price mb-3" id="detail-price"></div>
+            <p class="small text-muted mb-3" id="detail-seller"></p>
+            <div class="rm-detail-desc mb-4" id="detail-description"></div>
+            <div class="mt-auto d-flex gap-2">
+              <button type="button" class="btn rm-btn-primary flex-grow-1" id="btn-detail-add-cart">
+                <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ
+              </button>
+              <button type="button" class="btn rm-btn-outline" id="btn-detail-chat">
+                <i class="bi bi-chat-dots me-1"></i>Nhắn tin
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Post Product Modal -->
+<div class="modal fade" id="postProductModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Đăng bán sản phẩm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form id="post-product-form">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="post-title" class="form-label small fw-medium">Tên sản phẩm</label>
+            <input type="text" class="form-control rm-input" id="post-title" required placeholder="VD: Tai nghe Sony WH-1000XM4" />
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label for="post-category" class="form-label small fw-medium">Danh mục</label>
+              <select class="form-select rm-input" id="post-category" required></select>
+            </div>
+            <div class="col-6">
+              <label for="post-condition" class="form-label small fw-medium">Tình trạng</label>
+              <select class="form-select rm-input" id="post-condition" required>
+                <option value="new">Mới 100%</option>
+                <option value="like_new" selected>Như mới (99%)</option>
+                <option value="good">Đã qua sử dụng - Tốt</option>
+                <option value="fair">Đã qua sử dụng - Khá</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="post-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
+            <input type="number" class="form-control rm-input" id="post-price" required min="1000" step="1000" placeholder="500000" />
+          </div>
+          <div class="mb-3">
+            <label for="post-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
+            <input type="url" class="form-control rm-input" id="post-image" placeholder="https://..." />
+          </div>
+          <div class="mb-0">
+            <label for="post-description" class="form-label small fw-medium">Mô tả chi tiết</label>
+            <textarea class="form-control rm-input" id="post-description" rows="3" required
+              placeholder="Mô tả tình trạng sử dụng, phụ kiện đi kèm..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn rm-btn-outline" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn rm-btn-primary">Đăng bán ngay</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal fade" id="editProductModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">Chỉnh sửa sản phẩm</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <form id="edit-product-form">
+        <input type="hidden" id="edit-id" />
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="edit-title" class="form-label small fw-medium">Tên sản phẩm</label>
+            <input type="text" class="form-control rm-input" id="edit-title" required />
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label for="edit-category" class="form-label small fw-medium">Danh mục</label>
+              <select class="form-select rm-input" id="edit-category" required></select>
+            </div>
+            <div class="col-6">
+              <label for="edit-condition" class="form-label small fw-medium">Tình trạng</label>
+              <select class="form-select rm-input" id="edit-condition" required>
+                <option value="new">Mới 100%</option>
+                <option value="like_new">Như mới (99%)</option>
+                <option value="good">Đã qua sử dụng - Tốt</option>
+                <option value="fair">Đã qua sử dụng - Khá</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="edit-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
+            <input type="number" class="form-control rm-input" id="edit-price" required min="1000" step="1000" />
+          </div>
+          <div class="mb-3">
+            <label for="edit-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
+            <input type="url" class="form-control rm-input" id="edit-image" />
+          </div>
+          <div class="mb-0">
+            <label for="edit-description" class="form-label small fw-medium">Mô tả chi tiết</label>
+            <textarea class="form-control rm-input" id="edit-description" rows="3" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn rm-btn-outline" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn rm-btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

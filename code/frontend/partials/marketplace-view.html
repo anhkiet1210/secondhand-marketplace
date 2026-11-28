@@ -1,0 +1,144 @@
+<section id="marketplace-view" class="container">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb rm-breadcrumb mb-0">
+      <li class="breadcrumb-item">
+        <a href="#" class="rm-breadcrumb-link" id="breadcrumb-home">Trang chủ</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page" id="breadcrumb-current">Tất cả sản phẩm</li>
+    </ol>
+  </nav>
+
+  <!-- Mobile Filter Toggle -->
+  <div class="d-lg-none mb-3">
+    <button class="btn rm-btn-outline w-100 d-flex justify-content-between align-items-center"
+      type="button" data-bs-toggle="collapse" data-bs-target="#catalog-sidebar-collapse" aria-expanded="false">
+      <span><i class="bi bi-sliders me-2"></i>Bộ lọc sản phẩm</span>
+      <i class="bi bi-chevron-down"></i>
+    </button>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <!-- LEFT SIDEBAR FILTER -->
+    <aside class="col-lg-3">
+      <div class="collapse d-lg-block" id="catalog-sidebar-collapse">
+        <div class="rm-sidebar-card">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <h2 class="h6 fw-bold mb-0"><i class="bi bi-funnel me-2"></i>Bộ lọc</h2>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none rm-reset-link" id="btn-reset-filter">
+              Đặt lại
+            </button>
+          </div>
+
+          <!-- Categories -->
+          <div class="rm-filter-group mb-4">
+            <h3 class="rm-filter-title">Danh mục</h3>
+            <ul class="rm-category-list list-unstyled mb-0" id="filter-category-list">
+              <!-- Populated dynamically by loadCategories() -->
+            </ul>
+          </div>
+
+          <!-- Price Presets -->
+          <div class="rm-filter-group mb-4">
+            <h3 class="rm-filter-title">Khoảng giá</h3>
+            <div class="d-flex flex-column gap-2 mb-3">
+              <label class="rm-radio-item">
+                <input type="radio" name="price-preset" value="all" checked />
+                <span>Tất cả mức giá</span>
+              </label>
+              <label class="rm-radio-item">
+                <input type="radio" name="price-preset" value="0-500000" />
+                <span>Dưới 500.000₫</span>
+              </label>
+              <label class="rm-radio-item">
+                <input type="radio" name="price-preset" value="500000-2000000" />
+                <span>500.000₫ – 2.000.000₫</span>
+              </label>
+              <label class="rm-radio-item">
+                <input type="radio" name="price-preset" value="2000000-5000000" />
+                <span>2.000.000₫ – 5.000.000₫</span>
+              </label>
+              <label class="rm-radio-item">
+                <input type="radio" name="price-preset" value="5000000-" />
+                <span>Trên 5.000.000₫</span>
+              </label>
+            </div>
+
+            <!-- Custom Price Range -->
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <input type="number" class="form-control form-control-sm rm-input" id="filter-min-price"
+                  placeholder="Giá từ" min="0" step="10000" />
+              </div>
+              <div class="col-6">
+                <input type="number" class="form-control form-control-sm rm-input" id="filter-max-price"
+                  placeholder="Đến giá" min="0" step="10000" />
+              </div>
+            </div>
+
+            <button type="button" class="btn rm-btn-primary btn-sm w-100" id="btn-apply-filter">
+              Áp dụng bộ lọc
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT CATALOG CONTENT -->
+    <div class="col-lg-9">
+      <!-- Top Toolbar -->
+      <div class="rm-toolbar mb-4">
+        <div class="rm-toolbar-top">
+          <p class="rm-product-count mb-0" id="product-count-text">Đang tải sản phẩm...</p>
+
+          <div class="rm-toolbar-controls">
+            <!-- Search Form -->
+            <form id="product-search-form" class="rm-search-wrap" role="search">
+              <i class="bi bi-search rm-search-icon"></i>
+              <input type="search" class="form-control rm-search-input" id="search-input"
+                placeholder="Tìm tên sản phẩm, mô tả..." autocomplete="off" />
+            </form>
+
+            <!-- Custom Sort Dropdown -->
+            <div class="dropdown rm-sort-dropdown" id="sort-dropdown">
+              <button class="btn rm-sort-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <span id="sort-dropdown-label">Mới nhất</span>
+                <i class="bi bi-chevron-down rm-sort-chevron"></i>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end rm-sort-menu">
+                <li>
+                  <button type="button" class="dropdown-item rm-sort-option active" data-sort="newest">
+                    <span>Mới nhất</span>
+                    <i class="bi bi-check2 rm-sort-check"></i>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="dropdown-item rm-sort-option" data-sort="price_asc">
+                    <span>Giá: Thấp đến cao</span>
+                    <i class="bi bi-check2 rm-sort-check"></i>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="dropdown-item rm-sort-option" data-sort="price_desc">
+                    <span>Giá: Cao đến thấp</span>
+                    <i class="bi bi-check2 rm-sort-check"></i>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Grid -->
+      <div class="row g-3 g-md-4" id="product-grid">
+        <!-- Rendered dynamically by renderProducts() -->
+      </div>
+
+      <!-- Pagination -->
+      <nav aria-label="Phân trang sản phẩm" class="mt-4 d-flex justify-content-center">
+        <div class="rm-pagination" id="product-pagination"></div>
+      </nav>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,125 @@
+/* Modal & Auth */
+.rm-modal {
+  border: none;
+  border-radius: var(--rm-radius);
+  box-shadow: var(--rm-shadow-md);
+}
+
+.rm-auth-tabs .nav-link {
+  color: var(--rm-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: var(--rm-radius-sm);
+  padding: 0.45rem 1rem;
+}
+
+.rm-auth-tabs .nav-link.active {
+  background-color: var(--rm-primary);
+  color: #ffffff;
+}
+
+.auth-alert {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--rm-radius-sm);
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.auth-alert.alert-error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.auth-alert.alert-success {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+/* Product Detail Modal */
+.rm-detail-img-wrap {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--rm-radius-sm);
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+
+.rm-cat-badge {
+  background-color: #f1f5f9;
+  color: var(--rm-text);
+  font-weight: 600;
+}
+
+.rm-detail-price {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--rm-primary);
+}
+
+.rm-detail-desc {
+  font-size: 0.925rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: var(--rm-text);
+}
+
+/* VietQR Modal */
+.vietqr-card {
+  background-color: #f8fafc;
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-radius);
+  padding: 1.25rem;
+}
+
+.vietqr-img {
+  width: 220px;
+  height: 220px;
+  object-fit: contain;
+  border-radius: var(--rm-radius-sm);
+  background-color: #ffffff;
+  border: 1px solid var(--rm-border);
+  padding: 0.5rem;
+}
+
+/* Chat Modal */
+.chat-messages-container {
+  height: 360px;
+  overflow-y: auto;
+  padding: 1rem;
+  background-color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.chat-bubble {
+  max-width: 78%;
+  padding: 0.6rem 0.9rem;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.chat-bubble.mine {
+  align-self: flex-end;
+  background-color: var(--rm-primary);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.theirs {
+  align-self: flex-start;
+  background-color: #ffffff;
+  color: var(--rm-text);
+  border: 1px solid var(--rm-border);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-bubble-time {
+  display: block;
+  font-size: 0.7rem;
+  opacity: 0.75;
+  margin-top: 0.25rem;
+}

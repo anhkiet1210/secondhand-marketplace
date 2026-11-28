@@ -1,0 +1,44 @@
+<header class="rm-navbar sticky-top">
+  <nav class="navbar navbar-expand-lg">
+    <div class="container">
+      <a class="navbar-brand rm-brand" href="#" id="nav-brand">
+        <i class="bi bi-bag-heart-fill me-2"></i>ReMarket
+      </a>
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#rmNavbarContent"
+        aria-controls="rmNavbarContent" aria-expanded="false" aria-label="Mở menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="rmNavbarContent">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-2">
+          <li class="nav-item">
+            <a class="nav-link rm-nav-link" href="#" id="nav-home">Trang chủ</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link rm-nav-link active" href="#" id="nav-all-products">Tất cả sản phẩm</a>
+          </li>
+          <li class="nav-item d-none" id="nav-dashboard-item">
+            <a class="nav-link rm-nav-link" href="#" id="nav-dashboard">Quản lý tài khoản</a>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn rm-btn-primary btn-sm" id="btn-nav-sell">
+            <i class="bi bi-plus-lg me-1"></i>Đăng bán
+          </button>
+
+          <button type="button" class="btn rm-btn-outline btn-sm position-relative" id="nav-cart-btn" aria-label="Giỏ hàng">
+            <i class="bi bi-cart3"></i>
+            <span class="rm-cart-badge d-none" id="cart-badge">0</span>
+          </button>
+
+          <div id="nav-auth-area" class="d-flex align-items-center gap-2">
+            <button type="button" class="btn rm-btn-outline btn-sm" id="btn-open-login">Đăng nhập</button>
+            <button type="button" class="btn rm-btn-dark btn-sm" id="btn-open-register">Đăng ký</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>

@@ -1,0 +1,73 @@
+.rm-btn-primary {
+  background-color: var(--rm-primary);
+  border-color: var(--rm-primary);
+  color: #ffffff;
+  font-weight: 500;
+  border-radius: var(--rm-radius-sm);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.rm-btn-primary:hover,
+.rm-btn-primary:focus {
+  background-color: var(--rm-primary-hover);
+  border-color: var(--rm-primary-hover);
+  color: #ffffff;
+}
+
+.rm-btn-dark {
+  background-color: var(--rm-dark);
+  border-color: var(--rm-dark);
+  color: #ffffff;
+  font-weight: 500;
+  border-radius: var(--rm-radius-sm);
+}
+
+.rm-btn-dark:hover {
+  background-color: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+}
+
+.rm-btn-outline {
+  background-color: var(--rm-surface);
+  border: 1px solid var(--rm-border);
+  color: var(--rm-text);
+  font-weight: 500;
+  border-radius: var(--rm-radius-sm);
+}
+
+.rm-btn-outline:hover {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: var(--rm-dark);
+}
+
+.rm-input {
+  border-color: var(--rm-border);
+  border-radius: var(--rm-radius-sm);
+  font-size: 0.925rem;
+}
+
+.rm-input:focus {
+  border-color: var(--rm-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.password-input-wrap {
+  position: relative;
+}
+
+.password-input-wrap .form-control {
+  padding-right: 2.5rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--rm-muted);
+  padding: 0.25rem 0.4rem;
+}

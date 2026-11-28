@@ -1,0 +1,25 @@
+<!-- Chat Modal -->
+<div class="modal fade" id="chatModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="chat-partner-name">Nhắn tin</h5>
+          <small class="text-muted" id="chat-product-context"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="chat-messages-container" id="chat-messages"></div>
+      </div>
+      <div class="modal-footer p-2">
+        <form id="chat-form" class="d-flex gap-2 w-100">
+          <input type="text" class="form-control rm-input" id="chat-input" placeholder="Nhập tin nhắn..." autocomplete="off" required />
+          <button type="submit" class="btn rm-btn-primary px-3" id="btn-chat-send">
+            <i class="bi bi-send-fill"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

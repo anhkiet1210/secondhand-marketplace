@@ -1,0 +1,14 @@
+.site-footer {
+  background-color: var(--rm-dark);
+  color: #e2e8f0;
+}
+
+.rm-footer-link {
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.rm-footer-link:hover {
+  color: #ffffff;
+}

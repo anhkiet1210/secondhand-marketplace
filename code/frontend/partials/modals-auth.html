@@ -1,0 +1,74 @@
+<!-- Auth Modal -->
+<div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header border-0 pb-0">
+        <ul class="nav nav-pills rm-auth-tabs" id="authTab" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="login-tab-btn" data-bs-toggle="pill"
+              data-bs-target="#login-pane" type="button" role="tab">Đăng nhập</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="register-tab-btn" data-bs-toggle="pill"
+              data-bs-target="#register-pane" type="button" role="tab">Đăng ký</button>
+          </li>
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+
+      <div class="modal-body pt-3">
+        <div id="auth-alert" class="auth-alert d-none" role="alert"></div>
+
+        <div class="tab-content">
+          <!-- Login Form -->
+          <div class="tab-pane fade show active" id="login-pane" role="tabpanel">
+            <form id="login-form" novalidate>
+              <div class="mb-3">
+                <label for="login-email" class="form-label small fw-medium">Email</label>
+                <input type="email" class="form-control rm-input" id="login-email" required placeholder="ban@example.com" />
+              </div>
+              <div class="mb-3">
+                <label for="login-password" class="form-label small fw-medium">Mật khẩu</label>
+                <div class="password-input-wrap">
+                  <input type="password" class="form-control rm-input" id="login-password" required placeholder="Nhập mật khẩu" />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="login-password" aria-label="Hiện mật khẩu">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn rm-btn-primary w-100 mt-2">Đăng nhập</button>
+            </form>
+          </div>
+
+          <!-- Register Form -->
+          <div class="tab-pane fade" id="register-pane" role="tabpanel">
+            <form id="register-form" novalidate>
+              <div class="mb-3">
+                <label for="reg-name" class="form-label small fw-medium">Họ và tên</label>
+                <input type="text" class="form-control rm-input" id="reg-name" required placeholder="Nguyễn Văn A" />
+              </div>
+              <div class="mb-3">
+                <label for="reg-email" class="form-label small fw-medium">Email</label>
+                <input type="email" class="form-control rm-input" id="reg-email" required placeholder="ban@example.com" />
+              </div>
+              <div class="mb-3">
+                <label for="reg-phone" class="form-label small fw-medium">Số điện thoại</label>
+                <input type="tel" class="form-control rm-input" id="reg-phone" required placeholder="09xxxxxxxx" />
+              </div>
+              <div class="mb-3">
+                <label for="reg-password" class="form-label small fw-medium">Mật khẩu</label>
+                <div class="password-input-wrap">
+                  <input type="password" class="form-control rm-input" id="reg-password" required minlength="6" placeholder="Tối thiểu 6 ký tự" />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="reg-password" aria-label="Hiện mật khẩu">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn rm-btn-primary w-100 mt-2">Tạo tài khoản</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

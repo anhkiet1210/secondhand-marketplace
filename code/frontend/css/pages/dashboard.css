@@ -1,0 +1,17 @@
+.rm-dashboard-tabs .nav-link {
+  color: var(--rm-muted);
+  font-weight: 500;
+}
+
+.rm-dashboard-tabs .nav-link.active {
+  color: var(--rm-primary);
+  font-weight: 600;
+}
+
+.rm-order-card {
+  background-color: var(--rm-surface);
+  border: 1px solid var(--rm-border);
+  border-radius: var(--rm-radius);
+  padding: 1rem 1.25rem;
+  box-shadow: var(--rm-shadow-sm);
+}
