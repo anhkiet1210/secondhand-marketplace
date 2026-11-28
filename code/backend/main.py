@@ -1,12 +1,12 @@
 import os
 import datetime
-import pymysql
 import bcrypt
 import jwt
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
 from functools import wraps
+from flask_socketio import SocketIO
 
 # 1. Tải các biến môi trường từ tệp .env
 load_dotenv()
@@ -16,7 +16,6 @@ from app.database import get_db_connection, get_db_pool, get_db_cursor
 from app.routes.payment import payment_bp
 from app.routes.chat import chat_bp, register_socket_events
 from app.services.cloudinary_service import upload_image, delete_image_by_public_id, cleanup_orphan_images
-from flask_socketio import SocketIO
 
 app = Flask(__name__)
 CORS(app)
@@ -59,9 +58,11 @@ def token_required(f):
 
     return decorated
 
+
 @app.route('/', methods=['GET'])
 def home():
     return jsonify({"message": "Secondhand Marketplace API đang hoạt động!"}), 200
+
 
 @app.route('/api/test-db', methods=['GET'])
 def test_db():
@@ -77,6 +78,7 @@ def test_db():
             "status": "error",
             "message": f"Lỗi kết nối cơ sở dữ liệu: {str(e)}"
         }), 500
+
 
 # 4. API Đăng ký tài khoản
 @app.route('/api/register', methods=['POST'])
@@ -121,6 +123,7 @@ def register():
         return jsonify({"message": f"Lỗi hệ thống: {str(e)}"}), 500
     finally:
         conn.close()
+
 
 # 5. API Đăng nhập
 @app.route('/api/login', methods=['POST'])
@@ -178,6 +181,7 @@ def login():
     finally:
         conn.close()
 
+
 # 6. API Lấy danh sách toàn bộ danh mục (Công khai)
 @app.route('/api/categories', methods=['GET'])
 def get_categories():
@@ -198,7 +202,8 @@ def get_categories():
             "message": f"Lỗi khi lấy danh sách danh mục: {str(e)}"
         }), 500
     finally:
-        conn.close()        
+        conn.close()
+
 
 # 7. API kiểm tra thông tin người dùng từ Token (Dùng để test @token_required)
 @app.route('/api/me', methods=['GET'])
@@ -209,6 +214,7 @@ def get_current_user(current_user):
         "message": "Xác thực token thành công!",
         "current_user": current_user
     }), 200
+
 
 # 8. API Đăng bán sản phẩm mới (Yêu cầu đăng nhập)
 @app.route('/api/products', methods=['POST'])
@@ -225,7 +231,7 @@ def create_product(current_user):
     price = data.get('price')
     condition_status = data.get('condition_status', '').strip()
     category_id = data.get('category_id')
-    images = data.get('images', []) # Danh sách URL ảnh (tối đa 3)
+    images = data.get('images', [])  # Danh sách URL/object ảnh (tối đa 3)
 
     # 1. Kiểm tra các trường bắt buộc
     if not title or price is None or not condition_status or not category_id:
@@ -313,6 +319,7 @@ def create_product(current_user):
         }), 500
     finally:
         conn.close()
+
 
 # 9. API Lấy danh sách và tìm kiếm sản phẩm (Công khai)
 @app.route('/api/products', methods=['GET'])
@@ -417,6 +424,7 @@ def get_products():
     finally:
         conn.close()
 
+
 # 10. API Lấy thông tin chi tiết một sản phẩm (Công khai)
 @app.route('/api/products/<int:product_id>', methods=['GET'])
 def get_product_detail(product_id):
@@ -501,6 +509,7 @@ def get_product_detail(product_id):
         }), 500
     finally:
         conn.close()
+
 
 # 11. API Thêm sản phẩm vào giỏ hàng
 @app.route('/api/cart', methods=['POST'])
@@ -816,7 +825,8 @@ def get_my_orders(current_user):
     except Exception as e:
         return jsonify({"status": "error", "message": f"Lỗi khi lấy lịch sử đơn hàng: {str(e)}"}), 500
     finally:
-        conn.close()                            
+        conn.close()
+
 
 # 16. API Lấy danh sách sản phẩm do chính người dùng đăng bán (Seller)
 @app.route('/api/seller/products', methods=['GET'])
@@ -1137,6 +1147,7 @@ def moderate_product(current_user, product_id):
     finally:
         conn.close()
 
+
 # 22. API Upload hình ảnh sản phẩm lên Cloudinary (Yêu cầu đăng nhập)
 @app.route('/api/upload', methods=['POST'])
 @token_required
@@ -1194,6 +1205,7 @@ def upload_images(current_user):
             "message": f"Lỗi khi tải ảnh lên Cloudinary: {str(e)}"
         }), 500
 
+
 # 23. API Lấy chi tiết một tin đăng của chính người bán (phục vụ form Chỉnh sửa)
 @app.route('/api/seller/products/<int:product_id>', methods=['GET'])
 @token_required
@@ -1236,6 +1248,7 @@ def get_seller_product_detail(current_user, product_id):
         return jsonify({"status": "error", "message": f"Lỗi hệ thống: {str(e)}"}), 500
     finally:
         conn.close()
+
 
 # 24. API Chỉnh sửa thông tin & hình ảnh tin đăng (Seller)
 @app.route('/api/products/<int:product_id>', methods=['PUT'])
@@ -1357,6 +1370,7 @@ def update_product(current_user, product_id):
     finally:
         conn.close()
 
+
 # 25. API Xóa tin đăng của người bán (Seller)
 @app.route('/api/products/<int:product_id>', methods=['DELETE'])
 @token_required
@@ -1384,17 +1398,25 @@ def delete_product(current_user, product_id):
                     "message": "Sản phẩm này đã từng phát sinh giao dịch nên không thể xóa vĩnh viễn. Hãy dùng tính năng 'Ẩn tin'!"
                 }), 400
 
-            # Xóa ảnh rác trên Cloudinary qua public_id trước khi xóa dữ liệu (Thành viên 6)
-            cursor.execute("SELECT public_id FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
-            for img in cursor.fetchall():
-                if img.get('public_id'):
-                    delete_image_by_public_id(img['public_id'])
+            # Lấy danh sách public_id trước khi xóa khỏi DB
+            cursor.execute(
+                "SELECT public_id FROM PRODUCT_IMAGES WHERE product_id = %s AND public_id IS NOT NULL",
+                (product_id,)
+            )
+            public_ids = [row['public_id'] for row in cursor.fetchall()]
 
             # Xóa khỏi giỏ hàng (nếu có người dùng đang lưu) và xóa ảnh liên quan
             cursor.execute("DELETE FROM CART_ITEMS WHERE product_id = %s", (product_id,))
             cursor.execute("DELETE FROM PRODUCT_IMAGES WHERE product_id = %s", (product_id,))
             cursor.execute("DELETE FROM PRODUCTS WHERE id = %s", (product_id,))
             conn.commit()
+
+        # Xóa ảnh rác trên Cloudinary sau khi DB đã commit thành công
+        for pid in public_ids:
+            try:
+                delete_image_by_public_id(pid)
+            except Exception as e:
+                print(f"Cảnh báo: Không thể xóa ảnh Cloudinary ({pid}): {e}")
 
         return jsonify({
             "status": "success",
@@ -1405,7 +1427,8 @@ def delete_product(current_user, product_id):
         conn.rollback()
         return jsonify({"status": "error", "message": f"Lỗi khi xóa sản phẩm: {str(e)}"}), 500
     finally:
-        conn.close()        
+        conn.close()
+
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
