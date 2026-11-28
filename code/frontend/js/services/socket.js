@@ -1,11 +1,32 @@
+import { API_ORIGIN } from '../config.js';
 import { state } from '../state.js';
 import { appendChatMessage } from '../modules/chat.js';
 
-export function initSocket() {
-  if (!state.token || typeof window.io !== 'function') return;
+function loadSocketIoClient() {
+  if (typeof window.io === 'function') return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${API_ORIGIN}/socket.io/socket.io.js`;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Không thể tải Socket.IO client.'));
+    document.head.appendChild(script);
+  });
+}
+
+export async function initSocket() {
+  if (!state.token) return;
   if (state.socket?.connected) return;
 
-  state.socket = window.io({ auth: { token: state.token } });
+  try {
+    await loadSocketIoClient();
+  } catch {
+    return;
+  }
+
+  if (typeof window.io !== 'function') return;
+
+  state.socket = window.io(API_ORIGIN, { auth: { token: state.token } });
   state.socket.on('new_message', (msg) => {
     const isCurrentChat =
       state.activeChat.partnerId &&

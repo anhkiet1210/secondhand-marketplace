@@ -7,7 +7,7 @@
 @import "./layout/footer.css";
 
 /* Components */
-@import "./components/forms-buttons.css";
+@import "./components/form-buttons.css";
 @import "./components/product-card.css";
 @import "./components/modals.css";
 

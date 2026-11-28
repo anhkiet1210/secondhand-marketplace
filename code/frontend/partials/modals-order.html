@@ -24,6 +24,14 @@
             <label for="checkout-note" class="form-label small fw-medium">Ghi chú (tùy chọn)</label>
             <input type="text" class="form-control rm-input" id="checkout-note" placeholder="Giao giờ hành chính..." />
           </div>
+          <div class="mb-3">
+            <label for="checkout-shipping-name" class="form-label">Tên người nhận</label>
+            <input type="text" id="checkout-shipping-name" class="form-control" required placeholder="Nguyễn Văn A">
+          </div>
+          <div class="mb-3">
+            <label for="checkout-shipping-phone" class="form-label">Số điện thoại nhận hàng</label>
+            <input type="tel" id="checkout-shipping-phone" class="form-control" required placeholder="09xxxxxxxx">
+          </div>
           <button type="submit" class="btn rm-btn-primary w-100" id="btn-checkout-submit">
             Đặt hàng &amp; Tạo mã VietQR
           </button>

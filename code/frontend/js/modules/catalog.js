@@ -190,7 +190,7 @@ export function renderProducts() {
 
   grid.innerHTML = pageItems
     .map((p) => {
-      const imgSrc = p.image_url || p.image || PLACEHOLDER_IMG;
+      const imgSrc = p.image_url || p.image || p.thumbnail || PLACEHOLDER_IMG;
       const catLabel = getProductCategoryLabel(p);
       const sellerName = p.seller_name || p.seller?.name || 'Người bán';
       return `
@@ -200,7 +200,7 @@ export function renderProducts() {
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.title)}" class="rm-product-img"
                 onerror="this.src='${PLACEHOLDER_IMG}'" />
               <div class="rm-product-badge-wrap">
-                ${formatConditionBadge(p.condition)}
+                ${formatConditionBadge(p.condition_status || p.condition)}
               </div>
             </div>
             <div class="rm-product-body">

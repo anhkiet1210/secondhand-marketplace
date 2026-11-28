@@ -16,7 +16,7 @@ export function renderAuthNav() {
       <div class="dropdown">
         <button class="btn rm-btn-outline btn-sm dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown">
           <i class="bi bi-person-circle"></i>
-          <span>${escapeHtml(state.user.name || state.user.email)}</span>
+          <span>${escapeHtml(state.user.name || state.user.full_name || state.user.email)}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><button class="dropdown-item" type="button" id="btn-menu-dashboard"><i class="bi bi-speedometer2 me-2"></i>Quản lý tài khoản</button></li>
@@ -75,13 +75,16 @@ export async function handleLogin(e) {
 
   setSubmitButtonLoading(e.target, true, 'Đang đăng nhập...');
   try {
-    const data = await apiRequest('/auth/login', {
+    const data = await apiRequest('/login', {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
 
     state.token = data.token;
-    state.user = data.user;
+    state.user = {
+      ...data.user,
+      name: data.user.full_name || data.user.name || data.user.email
+    };
     localStorage.setItem('rm_token', state.token);
     localStorage.setItem('rm_user', JSON.stringify(state.user));
 
@@ -123,9 +126,9 @@ export async function handleRegister(e) {
 
   setSubmitButtonLoading(e.target, true, 'Đang tạo tài khoản...');
   try {
-    await apiRequest('/auth/register', {
+    await apiRequest('/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, phone, password })
+      body: JSON.stringify({ full_name: name, email, phone, password })
     });
 
     e.target.reset();

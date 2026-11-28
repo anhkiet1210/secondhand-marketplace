@@ -15,7 +15,12 @@ export async function apiRequest(path, options = {}) {
   const data = contentType.includes('application/json') ? await res.json() : null;
 
   if (!res.ok) {
-    const errMsg = data?.message || data?.error || `Lỗi máy chủ (${res.status})`;
+    const errMsg =
+      data?.message ||
+      data?.error ||
+      data?.msg ||
+      data?.detail ||
+      `Lỗi máy chủ (${res.status}) tại ${path}`;
     throw new Error(errMsg);
   }
   return data;

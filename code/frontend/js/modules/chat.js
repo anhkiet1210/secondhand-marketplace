@@ -26,7 +26,7 @@ export async function openChatModal(partnerId, partnerName, productId = null, pr
   showModal('chatModal');
 
   try {
-    const data = await apiRequest(`/messages/${partnerId}`);
+    const data = await apiRequest(`/chat/history/${partnerId}`);
     const messages = Array.isArray(data) ? data : data?.messages || [];
     messagesEl.innerHTML = '';
 
@@ -77,7 +77,7 @@ export async function handleSendMessage(e) {
 
   setSubmitButtonLoading(sendBtn, true, '');
   try {
-    const res = await apiRequest('/messages', {
+    const res = await apiRequest('/chat/send', {
       method: 'POST',
       body: JSON.stringify({
         receiver_id: state.activeChat.partnerId,
@@ -86,7 +86,7 @@ export async function handleSendMessage(e) {
       })
     });
 
-    const savedMsg = res?.message || res || {
+    const savedMsg = res?.data || res || {
       id: `local-${Date.now()}`,
       sender_id: state.user?.id,
       receiver_id: state.activeChat.partnerId,

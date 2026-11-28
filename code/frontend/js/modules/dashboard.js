@@ -11,7 +11,7 @@ export async function loadMyProducts() {
   if (!container || !state.user) return;
 
   try {
-    const data = await apiRequest('/products/my');
+    const data = await apiRequest('/seller/products');
     const products = Array.isArray(data) ? data : data?.products || [];
 
     if (products.length === 0) {
@@ -25,12 +25,12 @@ export async function loadMyProducts() {
         <div class="col-md-6 col-lg-4">
           <div class="rm-order-card h-100 d-flex flex-column">
             <div class="d-flex gap-3 mb-3">
-              <img src="${escapeHtml(p.image_url || p.image || PLACEHOLDER_IMG)}" alt="${escapeHtml(p.title)}"
+              <img src="${escapeHtml(p.image_url || p.image || p.thumbnail || PLACEHOLDER_IMG)}" alt="${escapeHtml(p.title)}"
                 width="72" height="72" class="rounded object-fit-cover" onerror="this.src='${PLACEHOLDER_IMG}'" />
               <div class="min-w-0">
                 <h6 class="fw-semibold text-truncate mb-1">${escapeHtml(p.title)}</h6>
                 <div class="fw-bold text-primary mb-1">${formatPrice(p.price)}</div>
-                ${formatConditionBadge(p.condition)}
+                ${formatConditionBadge(p.condition_status || p.condition)}
               </div>
             </div>
             <div class="mt-auto d-flex gap-2">
@@ -67,7 +67,7 @@ export async function loadBuyOrders() {
   if (!container || !state.user) return;
 
   try {
-    const data = await apiRequest('/orders/buy');
+    const data = await apiRequest('/orders');
     const orders = Array.isArray(data) ? data : data?.orders || [];
     state.buyOrdersMap.clear();
     orders.forEach((o) => state.buyOrdersMap.set(String(o.id), o));
@@ -115,7 +115,7 @@ export async function loadSellOrders() {
   if (!container || !state.user) return;
 
   try {
-    const data = await apiRequest('/orders/sell');
+    const data = await apiRequest('/seller/orders');
     const orders = Array.isArray(data) ? data : data?.orders || [];
 
     if (orders.length === 0) {

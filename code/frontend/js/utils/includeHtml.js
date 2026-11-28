@@ -10,7 +10,7 @@ export async function loadPartial(selector, url) {
 }
 
 export async function loadAllPartials() {
-  await Promise.all([
+  const results = await Promise.allSettled([
     loadPartial('#navbar-placeholder', './partials/navbar.html'),
     loadPartial('#marketplace-placeholder', './partials/marketplace-view.html'),
     loadPartial('#dashboard-placeholder', './partials/dashboard-view.html'),
@@ -20,4 +20,7 @@ export async function loadAllPartials() {
     loadPartial('#modals-order-placeholder', './partials/modals-order.html'),
     loadPartial('#modals-chat-placeholder', './partials/modals-chat.html')
   ]);
+
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }

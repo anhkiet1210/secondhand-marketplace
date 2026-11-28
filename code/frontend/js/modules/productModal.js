@@ -15,10 +15,52 @@ import { openChatModal } from './chat.js';
 import { loadProducts } from './catalog.js';
 import { loadMyProducts } from './dashboard.js';
 
+const VALID_CONDITIONS = new Set(['like_new', 'good', 'fair', 'poor']);
+
+function sanitizeConditionStatus(value, fallback = 'good') {
+  const normalized = normalizeConditionKey(value);
+  if (normalized === 'new') return 'like_new';
+  return VALID_CONDITIONS.has(normalized) ? normalized : fallback;
+}
+
+function extractProductImages(product = {}) {
+  const fromArray = Array.isArray(product.images)
+    ? product.images
+        .map((img) => (typeof img === 'string' ? img : img?.image_url || img?.url))
+        .filter(Boolean)
+    : [];
+
+  if (fromArray.length > 0) return fromArray;
+
+  const single = product.thumbnail || product.image_url || product.image;
+  return single ? [single] : [];
+}
+
+function parseImageUrls(rawValue = '') {
+  const urls = String(rawValue)
+    .split(/[\n,]+/)
+    .map((url) => url.trim())
+    .filter(Boolean);
+
+  return urls.length > 0 ? urls : [PLACEHOLDER_IMG];
+}
+
+function getSellerName(product = {}) {
+  return (
+    product.seller_name ||
+    product.seller?.full_name ||
+    product.seller?.name ||
+    'Thành viên ReMarket'
+  );
+}
+
 export function openProductDetail(product) {
   const imgEl = document.getElementById('detail-image');
+  const images = extractProductImages(product);
+  const sellerName = getSellerName(product);
+
   if (imgEl) {
-    imgEl.src = product.image_url || product.image || PLACEHOLDER_IMG;
+    imgEl.src = images[0] || PLACEHOLDER_IMG;
     imgEl.onerror = () => {
       imgEl.src = PLACEHOLDER_IMG;
     };
@@ -27,9 +69,12 @@ export function openProductDetail(product) {
   document.getElementById('detail-title').textContent = product.title || '';
   document.getElementById('detail-price').textContent = formatPrice(product.price);
   document.getElementById('detail-category').textContent = getProductCategoryLabel(product);
-  document.getElementById('detail-condition').innerHTML = formatConditionBadge(product.condition);
-  document.getElementById('detail-seller').textContent = `Người bán: ${product.seller_name || product.seller?.name || 'Thành viên ReMarket'}`;
-  document.getElementById('detail-description').textContent = product.description || 'Chưa có mô tả chi tiết.';
+  document.getElementById('detail-condition').innerHTML = formatConditionBadge(
+    product.condition_status || product.condition
+  );
+  document.getElementById('detail-seller').textContent = `Người bán: ${sellerName}`;
+  document.getElementById('detail-description').textContent =
+    product.description || 'Chưa có mô tả chi tiết.';
 
   const addBtn = document.getElementById('btn-detail-add-cart');
   const chatBtn = document.getElementById('btn-detail-chat');
@@ -44,7 +89,7 @@ export function openProductDetail(product) {
     chatBtn.disabled = Boolean(isOwnProduct);
     chatBtn.onclick = () => {
       hideModal('productDetailModal');
-      openChatModal(product.seller_id, product.seller_name || 'Người bán', product.id, product.title);
+      openChatModal(product.seller_id, sellerName, product.id, product.title);
     };
   }
 
@@ -74,13 +119,16 @@ export async function handlePostProduct(e) {
     title: document.getElementById('post-title')?.value.trim(),
     category_id: Number.isNaN(Number(categoryVal)) ? categoryVal : Number(categoryVal),
     category: catObj?.slug || categoryVal,
-    condition: document.getElementById('post-condition')?.value || 'like_new',
+    condition_status: sanitizeConditionStatus(
+      document.getElementById('post-condition')?.value,
+      'like_new'
+    ),
     price: Number(document.getElementById('post-price')?.value),
-    image_url: document.getElementById('post-image')?.value.trim() || PLACEHOLDER_IMG,
+    images: parseImageUrls(document.getElementById('post-image')?.value),
     description: document.getElementById('post-description')?.value.trim()
   };
 
-  if (!payload.title || !payload.price || payload.price <= 0) {
+  if (!payload.title || Number.isNaN(payload.price) || payload.price <= 0) {
     showToast('Vui lòng nhập tên sản phẩm và giá hợp lệ.', 'warning');
     return;
   }
@@ -106,12 +154,17 @@ export async function handlePostProduct(e) {
 }
 
 export function openEditProductModal(product) {
+  const images = extractProductImages(product);
+
   document.getElementById('edit-id').value = product.id;
   document.getElementById('edit-title').value = product.title || '';
-  document.getElementById('edit-price').value = product.price || '';
-  document.getElementById('edit-image').value = product.image_url || product.image || '';
+  document.getElementById('edit-price').value = product.price ?? '';
+  document.getElementById('edit-image').value = images.join(', ');
   document.getElementById('edit-description').value = product.description || '';
-  document.getElementById('edit-condition').value = normalizeConditionKey(product.condition);
+  document.getElementById('edit-condition').value = sanitizeConditionStatus(
+    product.condition_status || product.condition,
+    'good'
+  );
 
   const catObj = getCategoryByValue(product.category_id ?? product.category);
   const editCatSelect = document.getElementById('edit-category');
@@ -132,11 +185,19 @@ export async function handleEditProduct(e) {
     title: document.getElementById('edit-title')?.value.trim(),
     category_id: Number.isNaN(Number(categoryVal)) ? categoryVal : Number(categoryVal),
     category: catObj?.slug || categoryVal,
-    condition: document.getElementById('edit-condition')?.value || 'good',
+    condition_status: sanitizeConditionStatus(
+      document.getElementById('edit-condition')?.value,
+      'good'
+    ),
     price: Number(document.getElementById('edit-price')?.value),
-    image_url: document.getElementById('edit-image')?.value.trim() || PLACEHOLDER_IMG,
+    images: parseImageUrls(document.getElementById('edit-image')?.value),
     description: document.getElementById('edit-description')?.value.trim()
   };
+
+  if (!payload.title || Number.isNaN(payload.price) || payload.price <= 0) {
+    showToast('Vui lòng nhập tên sản phẩm và giá hợp lệ.', 'warning');
+    return;
+  }
 
   setSubmitButtonLoading(e.target, true, 'Đang lưu...');
   try {
