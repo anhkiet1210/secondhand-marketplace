@@ -1,647 +1,629 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chợ Đồ Cũ - Secondhand Marketplace</title>
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Bootstrap 5.3 & Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <style>
-        :root {
-            --primary-color: #0f172a;
-            --accent-color: #f59e0b;
-            --accent-hover: #d97706;
-            --success-color: #10b981;
-            --bg-main: #f8fafc;
-            --card-border: #e2e8f0;
-        }
-        body { 
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--bg-main);
-            color: #1e293b;
-        }
-        /* Navbar Glassmorphism */
-        .navbar-custom {
-            background: rgba(15, 23, 42, 0.95) !important;
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        /* Hero Banner */
-        .hero-banner {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
-            border-radius: 20px;
-            color: #ffffff;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
-        }
-        .hero-banner::after {
-            content: "";
-            position: absolute;
-            top: -50px;
-            right: -50px;
-            width: 250px;
-            height: 250px;
-            background: radial-gradient(circle, rgba(245, 158, 11, 0.25) 0%, transparent 70%);
-            border-radius: 50%;
-        }
-        /* Product Cards */
-        .product-card { 
-            border: 1px solid var(--card-border) !important;
-            border-radius: 16px !important;
-            overflow: hidden;
-            transition: all 0.25s cubic-bezier(0.165, 0.84, 0.44, 1);
-            background: #ffffff;
-            cursor: pointer;
-        }
-        .product-card:hover { 
-            transform: translateY(-6px);
-            box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.08);
-            border-color: #cbd5e1 !important;
-        }
-        .product-img { 
-            height: 210px; 
-            object-fit: cover; 
-            background-color: #f1f5f9;
-            transition: transform 0.4s ease;
-        }
-        .product-card:hover .product-img {
-            transform: scale(1.03);
-        }
-        .price-text { 
-            color: #ef4444; 
-            font-weight: 800; 
-            font-size: 1.15rem; 
-            letter-spacing: -0.3px;
-        }
-        .thumb-sm { 
-            width: 58px; 
-            height: 58px; 
-            object-fit: cover; 
-            border-radius: 10px; 
-            background-color: #f1f5f9; 
-        }
-        .gallery-thumb { 
-            width: 72px; 
-            height: 72px; 
-            object-fit: cover; 
-            border-radius: 10px; 
-            cursor: pointer; 
-            opacity: 0.65; 
-            transition: all 0.2s; 
-            border: 2px solid transparent; 
-        }
-        .gallery-thumb:hover, .gallery-thumb.active { 
-            opacity: 1; 
-            border-color: var(--accent-color); 
-            transform: scale(1.05);
-        }
-        /* Buttons */
-        .btn-accent {
-            background-color: var(--accent-color);
-            border-color: var(--accent-color);
-            color: #0f172a;
-            font-weight: 600;
-        }
-        .btn-accent:hover {
-            background-color: var(--accent-hover);
-            border-color: var(--accent-hover);
-            color: #0f172a;
-        }
-        /* Chat Box Styling */
-        .chat-messages-container {
-            height: 380px;
-            overflow-y: auto;
-            background-color: #f8fafc;
-            border-radius: 12px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        .chat-bubble {
-            max-width: 75%;
-            padding: 10px 14px;
-            border-radius: 16px;
-            font-size: 0.92rem;
-            line-height: 1.4;
-            word-wrap: break-word;
-        }
-        .chat-bubble.mine {
-            background: linear-gradient(135deg, #0f172a, #1e293b);
-            color: #ffffff;
-            align-self: flex-end;
-            border-bottom-right-radius: 4px;
-        }
-        .chat-bubble.partner {
-            background: #ffffff;
-            color: #1e293b;
-            align-self: flex-start;
-            border-bottom-left-radius: 4px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-        }
-        .chat-time {
-            font-size: 0.72rem;
-            margin-top: 4px;
-            opacity: 0.75;
-        }
-        /* Payment VietQR Card */
-        .vietqr-card {
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 2px dashed #cbd5e1;
-            border-radius: 16px;
-            padding: 20px;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReMarket — Chợ đồ cũ tuyển chọn</title>
+
+  <!-- Bootstrap 5 & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Navbar -->
+  <header class="rm-navbar sticky-top">
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand rm-brand" href="#" id="nav-brand">
+          <i class="bi bi-bag-heart-fill me-2"></i>ReMarket
+        </a>
 
-    <!-- Thanh điều hướng (Navbar) -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top shadow-sm py-2">
-        <div class="container">
-            <a class="navbar-brand fw-bold fs-4 d-flex align-items-center gap-2" href="#" onclick="showMarketplaceView(true); return false;">
-                <span class="badge bg-warning text-dark p-2 rounded-3"><i class="bi bi-recycle fs-5"></i></span>
-                <span>Chợ Đồ Cũ <small class="fw-normal text-warning fs-6">2026</small></span>
-            </a>
-            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
-                <span class="navbar-toggler-icon"></span>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#rmNavbarContent"
+          aria-controls="rmNavbarContent" aria-expanded="false" aria-label="Mở menu">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="rmNavbarContent">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-2">
+            <li class="nav-item">
+              <a class="nav-link rm-nav-link" href="#" id="nav-home">Trang chủ</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link rm-nav-link active" href="#" id="nav-all-products">Tất cả sản phẩm</a>
+            </li>
+            <li class="nav-item d-none" id="nav-dashboard-item">
+              <a class="nav-link rm-nav-link" href="#" id="nav-dashboard">Quản lý tài khoản</a>
+            </li>
+          </ul>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn rm-btn-primary btn-sm" id="btn-nav-sell">
+              <i class="bi bi-plus-lg me-1"></i>Đăng bán
             </button>
 
-            <div class="collapse navbar-collapse" id="navbarContent">
-                <!-- Ô tìm kiếm -->
-                <form class="d-flex mx-auto my-2 my-lg-0 w-50" onsubmit="handleSearch(event)">
-                    <div class="input-group">
-                        <span class="input-group-text bg-white border-end-0 text-muted ps-3 rounded-start-pill"><i class="bi bi-search"></i></span>
-                        <input id="search-input" class="form-control border-start-0 ps-1 rounded-end-pill py-2" type="search" placeholder="Tìm điện thoại, laptop, thời trang cũ...">
-                    </div>
-                </form>
+            <button type="button" class="btn rm-btn-outline btn-sm position-relative" id="nav-cart-btn" aria-label="Giỏ hàng">
+              <i class="bi bi-cart3"></i>
+              <span class="rm-cart-badge d-none" id="cart-badge">0</span>
+            </button>
 
-                <!-- Khu vực chức năng người dùng -->
-                <div class="d-flex align-items-center gap-2" id="nav-auth-area"></div>
+            <div id="nav-auth-area" class="d-flex align-items-center gap-2">
+              <button type="button" class="btn rm-btn-outline btn-sm" id="btn-open-login">Đăng nhập</button>
+              <button type="button" class="btn rm-btn-dark btn-sm" id="btn-open-register">Đăng ký</button>
             </div>
+          </div>
         </div>
+      </div>
     </nav>
+  </header>
 
-    <!-- VIEW 1: TRANG CHỦ CHỢ ĐỒ CŨ -->
-    <div id="marketplace-view" class="container my-4">
-        <!-- Hero Banner Chào mừng -->
-        <div class="hero-banner p-4 p-md-5 mb-4 position-relative">
-            <div class="row align-items-center">
-                <div class="col-lg-8">
-                    <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-bold mb-2">
-                        <i class="bi bi-shield-check me-1"></i> Sàn giao dịch đồ cũ sinh viên & cá nhân
-                    </span>
-                    <h2 class="fw-extrabold display-6 mt-2 mb-3">Mua bán đồ cũ nhanh chóng, an toàn & tiện lợi</h2>
-                    <p class="text-light opacity-75 mb-4 fs-6">Tích hợp thanh toán quét mã <strong>VietQR NAPAS 24/7</strong> và <strong>Chat trực tiếp với người bán</strong> tức thì.</p>
-                    <div class="d-flex gap-2 flex-wrap">
-                        <button class="btn btn-warning fw-bold px-4 py-2 rounded-pill shadow-sm" onclick="openPostProductModal()">
-                            <i class="bi bi-plus-circle-fill me-1"></i> Đăng tin bán ngay
-                        </button>
-                        <a href="#product-grid" class="btn btn-outline-light px-4 py-2 rounded-pill fw-semibold">
-                            Khám phá đồ hot
-                        </a>
-                    </div>
-                </div>
-                <div class="col-lg-4 d-none d-lg-flex justify-content-center">
-                    <div class="text-center text-warning opacity-75">
-                        <i class="bi bi-qr-code-scan" style="font-size: 7rem;"></i>
-                        <div class="text-white small mt-2">Hỗ trợ VietQR & WebSockets Real-time</div>
-                    </div>
-                </div>
-            </div>
-        </div>
+  <!-- Main Content -->
+  <main class="rm-main py-4">
+    <!-- MARKETPLACE CATALOG VIEW -->
+    <section id="marketplace-view" class="container">
+      <!-- Breadcrumb -->
+      <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb rm-breadcrumb mb-0">
+          <li class="breadcrumb-item">
+            <a href="#" class="rm-breadcrumb-link" id="breadcrumb-home">Trang chủ</a>
+          </li>
+          <li class="breadcrumb-item active" aria-current="page" id="breadcrumb-current">Tất cả sản phẩm</li>
+        </ol>
+      </nav>
 
-        <!-- Thanh lọc danh mục và sắp xếp -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 bg-white p-3 rounded-4 shadow-sm border">
-            <div class="d-flex flex-wrap gap-2" id="category-filters">
-                <button class="btn btn-sm btn-dark active rounded-pill px-3" data-id="" onclick="selectCategory(this, '')">Tất cả</button>
-            </div>
+      <!-- Mobile Filter Toggle -->
+      <div class="d-lg-none mb-3">
+        <button class="btn rm-btn-outline w-100 d-flex justify-content-between align-items-center"
+          type="button" data-bs-toggle="collapse" data-bs-target="#catalog-sidebar-collapse" aria-expanded="false">
+          <span><i class="bi bi-sliders me-2"></i>Bộ lọc sản phẩm</span>
+          <i class="bi bi-chevron-down"></i>
+        </button>
+      </div>
 
-            <div class="d-flex align-items-center gap-2">
-                <label class="text-muted small text-nowrap fw-semibold"><i class="bi bi-sort-down me-1"></i>Sắp xếp:</label>
-                <select id="sort-select" class="form-select form-select-sm rounded-pill" onchange="loadProducts()">
-                    <option value="newest">Mới nhất</option>
-                    <option value="price_asc">Giá tăng dần</option>
-                    <option value="price_desc">Giá giảm dần</option>
-                </select>
-            </div>
-        </div>
-
-        <!-- Danh sách sản phẩm -->
-        <div id="product-grid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4"></div>
-
-        <!-- Thanh phân trang -->
-        <nav id="pagination-container" aria-label="Phân trang sản phẩm" class="mt-5 d-flex justify-content-center"></nav>
-    </div>
-
-    <!-- VIEW 2: TRANG QUẢN LÝ CÁ NHÂN (DASHBOARD) -->
-    <div id="dashboard-view" class="container my-4 d-none">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-            <div>
-                <h4 class="fw-bold mb-0"><i class="bi bi-person-badge me-2 text-primary"></i>Quản lý cá nhân</h4>
-                <small class="text-muted" id="dashboard-user-subtitle"></small>
-            </div>
-            <button class="btn btn-outline-dark btn-sm rounded-pill px-3" onclick="showMarketplaceView(true)">
-                <i class="bi bi-arrow-left me-1"></i>Quay lại Chợ đồ cũ
-            </button>
-        </div>
-
-        <!-- Thanh điều hướng các Tab quản lý -->
-        <ul class="nav nav-pills bg-white p-2 rounded-4 shadow-sm mb-4 gap-2 border" id="dashboard-tabs">
-            <li class="nav-item">
-                <button class="nav-link active fw-semibold rounded-pill px-3" id="btn-tab-buyer-orders" onclick="switchDashboardTab('buyer-orders')">
-                    <i class="bi bi-bag-check me-1"></i>Lịch sử đơn mua
+      <div class="row g-4 align-items-start">
+        <!-- LEFT SIDEBAR FILTER -->
+        <aside class="col-lg-3">
+          <div class="collapse d-lg-block" id="catalog-sidebar-collapse">
+            <div class="rm-sidebar-card">
+              <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-funnel me-2"></i>Bộ lọc</h2>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none rm-reset-link" id="btn-reset-filter">
+                  Đặt lại
                 </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link fw-semibold rounded-pill px-3" id="btn-tab-seller-products" onclick="switchDashboardTab('seller-products')">
-                    <i class="bi bi-box-seam me-1"></i>Tin đăng của tôi
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link fw-semibold rounded-pill px-3" id="btn-tab-seller-orders" onclick="switchDashboardTab('seller-orders')">
-                    <i class="bi bi-receipt me-1"></i>Đơn khách đặt
-                </button>
-            </li>
-            <li class="nav-item d-none" id="nav-item-admin-approval">
-                <button class="nav-link fw-semibold rounded-pill px-3" id="btn-tab-admin-approval" onclick="switchDashboardTab('admin-approval')">
-                    <i class="bi bi-shield-check me-1"></i>Duyệt tin đăng
-                    <span id="pending-count-badge" class="badge bg-danger ms-1">0</span>
-                </button>
-            </li>
-        </ul>
+              </div>
 
-        <!-- Nội dung từng Tab -->
-        <div id="dashboard-content"></div>
-    </div>
+              <!-- Categories -->
+              <div class="rm-filter-group mb-4">
+                <h3 class="rm-filter-title">Danh mục</h3>
+                <ul class="rm-category-list list-unstyled mb-0" id="filter-category-list">
+                  <!-- Populated dynamically by loadCategories() -->
+                </ul>
+              </div>
 
-    <!-- MODAL 1: Đăng nhập / Đăng ký -->
-    <div class="modal fade" id="authModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
-                <div class="modal-header bg-light border-bottom-0 pb-0">
-                    <ul class="nav nav-pills gap-2" role="tablist">
-                        <li class="nav-item">
-                            <button class="nav-link active fw-bold rounded-pill px-4" data-bs-toggle="tab" data-bs-target="#login-tab" onclick="clearAuthErrors()">Đăng nhập</button>
-                        </li>
-                        <li class="nav-item">
-                            <button class="nav-link fw-bold rounded-pill px-4" data-bs-toggle="tab" data-bs-target="#register-tab" onclick="clearAuthErrors()">Đăng ký</button>
-                        </li>
-                    </ul>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              <!-- Price Presets -->
+              <div class="rm-filter-group mb-4">
+                <h3 class="rm-filter-title">Khoảng giá</h3>
+                <div class="d-flex flex-column gap-2 mb-3">
+                  <label class="rm-radio-item">
+                    <input type="radio" name="price-preset" value="all" checked />
+                    <span>Tất cả mức giá</span>
+                  </label>
+                  <label class="rm-radio-item">
+                    <input type="radio" name="price-preset" value="0-500000" />
+                    <span>Dưới 500.000₫</span>
+                  </label>
+                  <label class="rm-radio-item">
+                    <input type="radio" name="price-preset" value="500000-2000000" />
+                    <span>500.000₫ – 2.000.000₫</span>
+                  </label>
+                  <label class="rm-radio-item">
+                    <input type="radio" name="price-preset" value="2000000-5000000" />
+                    <span>2.000.000₫ – 5.000.000₫</span>
+                  </label>
+                  <label class="rm-radio-item">
+                    <input type="radio" name="price-preset" value="5000000-" />
+                    <span>Trên 5.000.000₫</span>
+                  </label>
                 </div>
-                <div class="modal-body tab-content p-4">
-                    <div class="tab-pane fade show active" id="login-tab">
-                        <form onsubmit="handleLogin(event)">
-                            <div id="login-error-box" class="alert alert-danger d-none align-items-center py-2 px-3 small rounded-3" role="alert">
-                                <i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i>
-                                <span id="login-error-text"></span>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Email</label>
-                                <input type="email" id="login-email" class="form-control rounded-3" placeholder="nhapemail@example.com" oninput="clearAuthErrors()" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Mật khẩu</label>
-                                <input type="password" id="login-password" class="form-control rounded-3" placeholder="••••••" oninput="clearAuthErrors()" required>
-                            </div>
-                            <button type="submit" id="login-submit-btn" class="btn btn-dark w-100 py-2 fw-bold rounded-pill shadow-sm">
-                                Đăng nhập
-                            </button>
-                        </form>
-                    </div>
 
-                    <div class="tab-pane fade" id="register-tab">
-                        <form onsubmit="handleRegister(event)">
-                            <div id="register-error-box" class="alert alert-danger d-none align-items-center py-2 px-3 small rounded-3" role="alert">
-                                <i class="bi bi-exclamation-triangle-fill me-2 fs-6"></i>
-                                <span id="register-error-text"></span>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Họ và tên</label>
-                                <input type="text" id="reg-name" class="form-control rounded-3" oninput="clearAuthErrors()" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Email</label>
-                                <input type="email" id="reg-email" class="form-control rounded-3" oninput="clearAuthErrors()" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Số điện thoại</label>
-                                <input type="text" id="reg-phone" class="form-control rounded-3" oninput="clearAuthErrors()">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Mật khẩu (tối thiểu 6 ký tự)</label>
-                                <input type="password" id="reg-password" class="form-control rounded-3" minlength="6" oninput="clearAuthErrors()" required>
-                            </div>
-                            <button type="submit" id="reg-submit-btn" class="btn btn-warning w-100 py-2 fw-bold rounded-pill shadow-sm">
-                                Tạo tài khoản ngay
-                            </button>
-                        </form>
-                    </div>
+                <!-- Custom Price Range -->
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <input type="number" class="form-control form-control-sm rm-input" id="filter-min-price"
+                      placeholder="Giá từ" min="0" step="10000" />
+                  </div>
+                  <div class="col-6">
+                    <input type="number" class="form-control form-control-sm rm-input" id="filter-max-price"
+                      placeholder="Đến giá" min="0" step="10000" />
+                  </div>
                 </div>
+
+                <button type="button" class="btn rm-btn-primary btn-sm w-100" id="btn-apply-filter">
+                  Áp dụng bộ lọc
+                </button>
+              </div>
             </div>
-        </div>
-    </div>
+          </div>
+        </aside>
 
-    <!-- MODAL 2: Chi tiết sản phẩm -->
-    <div class="modal fade" id="productDetailModal" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden" id="product-detail-content"></div>
-        </div>
-    </div>
+        <!-- RIGHT CATALOG CONTENT -->
+        <div class="col-lg-9">
+          <!-- Top Toolbar -->
+          <div class="rm-toolbar mb-4">
+            <div class="rm-toolbar-top">
+              <p class="rm-product-count mb-0" id="product-count-text">Đang tải sản phẩm...</p>
 
-    <!-- MODAL 3: Đăng bán sản phẩm -->
-    <div class="modal fade" id="postProductModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-tag-fill text-warning me-2"></i>Đăng tin bán đồ cũ</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form onsubmit="handleCreateProduct(event)">
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Tiêu đề sản phẩm *</label>
-                            <input type="text" id="post-title" class="form-control rounded-3" placeholder="Ví dụ: Tai nghe Sony WH-1000XM4 chính hãng" required>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-semibold">Danh mục *</label>
-                                <select id="post-category" class="form-select rounded-3" required></select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-semibold">Tình trạng *</label>
-                                <select id="post-condition" class="form-select rounded-3" required>
-                                    <option value="like_new">Như mới (Like New)</option>
-                                    <option value="good">Tốt (Good)</option>
-                                    <option value="fair">Khá (Fair)</option>
-                                    <option value="poor">Cũ (Poor)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Giá bán (VNĐ) *</label>
-                            <input type="number" id="post-price" class="form-control rounded-3" min="1000" placeholder="500000" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                            <textarea id="post-description" class="form-control rounded-3" rows="3" placeholder="Mô tả phụ kiện đi kèm, thời gian sử dụng, lý do bán..."></textarea>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label fw-semibold">Hình ảnh sản phẩm (Tối đa 3 ảnh) *</label>
-                            <input type="file" id="post-images-input" class="form-control rounded-3" 
-                                   accept="image/jpeg,image/png,image/webp" multiple 
-                                   onchange="handleImagePreview(event)" required>
-                            <div class="form-text small">Ảnh đầu tiên sẽ được dùng làm ảnh bìa ngoài chợ.</div>
-                            <!-- Khung xem trước ảnh đã chọn -->
-                            <div id="image-preview-container" class="d-flex gap-2 mt-2 flex-wrap"></div>
-                        </div>
-                    </div>
-                    <div class="modal-footer border-top-0 pt-0">
-                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
-                        <button type="submit" id="post-submit-btn" class="btn btn-warning fw-bold rounded-pill px-4">Đăng tin</button>
-                    </div>
+              <div class="rm-toolbar-controls">
+                <!-- Search Form -->
+                <form id="product-search-form" class="rm-search-wrap" role="search">
+                  <i class="bi bi-search rm-search-icon"></i>
+                  <input type="search" class="form-control rm-search-input" id="search-input"
+                    placeholder="Tìm tên sản phẩm, mô tả..." autocomplete="off" />
                 </form>
+
+                <!-- Custom Sort Dropdown -->
+                <div class="dropdown rm-sort-dropdown" id="sort-dropdown">
+                  <button class="btn rm-sort-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span id="sort-dropdown-label">Mới nhất</span>
+                    <i class="bi bi-chevron-down rm-sort-chevron"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end rm-sort-menu">
+                    <li>
+                      <button type="button" class="dropdown-item rm-sort-option active" data-sort="newest">
+                        <span>Mới nhất</span>
+                        <i class="bi bi-check2 rm-sort-check"></i>
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" class="dropdown-item rm-sort-option" data-sort="price_asc">
+                        <span>Giá: Thấp đến cao</span>
+                        <i class="bi bi-check2 rm-sort-check"></i>
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" class="dropdown-item rm-sort-option" data-sort="price_desc">
+                        <span>Giá: Cao đến thấp</span>
+                        <i class="bi bi-check2 rm-sort-check"></i>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
             </div>
+          </div>
+
+          <!-- Product Grid -->
+          <div class="row g-3 g-md-4" id="product-grid">
+            <!-- Rendered dynamically by renderProducts() -->
+          </div>
+
+          <!-- Pagination -->
+          <nav aria-label="Phân trang sản phẩm" class="mt-4 d-flex justify-content-center">
+            <div class="rm-pagination" id="product-pagination"></div>
+          </nav>
         </div>
-    </div>
+      </div>
+    </section>
 
-    <!-- MODAL 4: Giỏ hàng & Đặt hàng -->
-    <div class="modal fade" id="cartModal" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-cart3 text-warning me-2"></i>Giỏ hàng của bạn</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <div id="cart-items-container" class="mb-4"></div>
-
-                    <form id="checkout-form" onsubmit="handleCheckout(event)" class="border-top pt-3 d-none">
-                        <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Thông tin nhận hàng & Thanh toán</h6>
-                        <div class="row g-2 mb-2">
-                            <div class="col-md-6">
-                                <input type="text" id="ship-name" class="form-control rounded-3" placeholder="Tên người nhận *" required>
-                            </div>
-                            <div class="col-md-6">
-                                <input type="text" id="ship-phone" class="form-control rounded-3" placeholder="Số điện thoại nhận hàng *" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <input type="text" id="ship-address" class="form-control rounded-3" placeholder="Địa chỉ giao hàng chi tiết *" required>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-3">
-                            <div>
-                                <small class="text-muted d-block">Tổng tiền đơn hàng:</small>
-                                <span id="cart-total-price" class="price-text fs-4">0 ₫</span>
-                            </div>
-                            <button type="submit" class="btn btn-success fw-bold px-4 py-2 rounded-pill shadow-sm">
-                                <i class="bi bi-check-circle-fill me-1"></i> Đặt hàng & Nhận mã QR
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <!-- DASHBOARD VIEW -->
+    <section id="dashboard-view" class="container d-none">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+          <h1 class="h4 fw-bold mb-1">Quản lý tài khoản</h1>
+          <p class="text-muted small mb-0" id="dashboard-user-subtitle">Theo dõi tin đăng và đơn hàng của bạn</p>
         </div>
-    </div>
-
-    <!-- MODAL 5: Chỉnh sửa tin đăng -->
-    <div class="modal fade" id="editProductModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-primary"></i>Chỉnh sửa tin đăng</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form onsubmit="handleUpdateProduct(event)">
-                    <input type="hidden" id="edit-product-id">
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Tiêu đề sản phẩm *</label>
-                            <input type="text" id="edit-title" class="form-control rounded-3" required>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-semibold">Danh mục *</label>
-                                <select id="edit-category" class="form-select rounded-3" required></select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-semibold">Tình trạng *</label>
-                                <select id="edit-condition" class="form-select rounded-3" required>
-                                    <option value="like_new">Như mới (Like New)</option>
-                                    <option value="good">Tốt (Good)</option>
-                                    <option value="fair">Khá (Fair)</option>
-                                    <option value="poor">Cũ (Poor)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Giá bán (VNĐ) *</label>
-                            <input type="number" id="edit-price" class="form-control rounded-3" min="1000" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Mô tả chi tiết</label>
-                            <textarea id="edit-description" class="form-control rounded-3" rows="3"></textarea>
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label fw-semibold">Hình ảnh hiện tại</label>
-                            <div id="edit-current-images" class="d-flex gap-2 mb-2 flex-wrap"></div>
-
-                            <label class="form-label small text-muted">Chọn ảnh mới nếu muốn thay thế toàn bộ ảnh cũ (Tối đa 3 ảnh):</label>
-                            <input type="file" id="edit-images-input" class="form-control form-control-sm rounded-3"
-                                   accept="image/jpeg,image/png,image/webp" multiple
-                                   onchange="handleEditImagePreview(event)">
-                            <div id="edit-new-image-preview" class="d-flex gap-2 mt-2 flex-wrap"></div>
-                        </div>
-                    </div>
-                    <div class="modal-footer border-top-0 pt-0">
-                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
-                        <button type="submit" id="edit-submit-btn" class="btn btn-primary fw-bold rounded-pill px-4">Lưu thay đổi</button>
-                    </div>
-                </form>
-            </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn rm-btn-outline btn-sm" id="btn-back-marketplace">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại gian hàng
+          </button>
+          <button type="button" class="btn rm-btn-primary btn-sm" id="btn-dashboard-sell">
+            <i class="bi bi-plus-lg me-1"></i>Đăng sản phẩm mới
+          </button>
         </div>
-    </div>
+      </div>
 
-    <!-- MODAL 6: Xác nhận xóa tin đăng -->
-    <div class="modal fade" id="confirmDeleteModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 rounded-4 shadow">
-                <div class="modal-header border-0 pb-0">
-                    <h6 class="modal-title fw-bold text-danger"><i class="bi bi-trash3 me-1"></i>Xóa tin đăng</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body small">
-                    Bạn có chắc muốn xóa vĩnh viễn tin <strong id="delete-product-title"></strong> không? Ảnh trên Cloudinary sẽ tự động được dọn dẹp sạch sẽ.
-                </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-sm btn-light rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
-                    <button type="button" id="confirm-delete-btn" class="btn btn-sm btn-danger fw-bold rounded-pill px-3">Xóa ngay</button>
-                </div>
-            </div>
+      <ul class="nav nav-tabs rm-dashboard-tabs mb-4" id="dashboardTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-my-products" data-bs-toggle="tab"
+            data-bs-target="#pane-my-products" type="button" role="tab">
+            <i class="bi bi-box-seam me-1"></i>Sản phẩm của tôi
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-buy-orders" data-bs-toggle="tab"
+            data-bs-target="#pane-buy-orders" type="button" role="tab">
+            <i class="bi bi-bag-check me-1"></i>Đơn mua
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-sell-orders" data-bs-toggle="tab"
+            data-bs-target="#pane-sell-orders" type="button" role="tab">
+            <i class="bi bi-receipt me-1"></i>Đơn bán
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="pane-my-products" role="tabpanel">
+          <div class="row g-3" id="dashboard-products-list"></div>
         </div>
+        <div class="tab-pane fade" id="pane-buy-orders" role="tabpanel">
+          <div class="d-flex flex-column gap-3" id="dashboard-buy-orders"></div>
+        </div>
+        <div class="tab-pane fade" id="pane-sell-orders" role="tabpanel">
+          <div class="d-flex flex-column gap-3" id="dashboard-sell-orders"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer mt-5">
+    <div class="container py-5">
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="rm-brand text-white mb-2">
+            <i class="bi bi-bag-heart-fill me-2"></i>ReMarket
+          </div>
+          <p class="small text-white-50 mb-0">
+            Nền tảng trao đổi đồ cũ minh bạch, kiểm định rõ tình trạng và hỗ trợ thanh toán VietQR nhanh chóng.
+          </p>
+        </div>
+        <div class="col-6 col-md-4">
+          <h3 class="h6 text-white fw-semibold mb-3">Danh mục nổi bật</h3>
+          <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+            <li><a href="#" class="rm-footer-link" data-nav-category="all">Tất cả sản phẩm</a></li>
+            <li><a href="#" class="rm-footer-link" data-nav-category="fashion">Thời trang</a></li>
+            <li><a href="#" class="rm-footer-link" data-nav-category="electronics">Đồ điện tử</a></li>
+            <li><a href="#" class="rm-footer-link" data-nav-category="home">Đồ gia dụng</a></li>
+            <li><a href="#" class="rm-footer-link" data-nav-category="books">Sách &amp; Học tập</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-md-4">
+          <h3 class="h6 text-white fw-semibold mb-3">Hỗ trợ</h3>
+          <ul class="list-unstyled small text-white-50 d-flex flex-column gap-2 mb-0">
+            <li>Thanh toán an toàn qua VietQR</li>
+            <li>Nhắn tin trực tiếp với người bán</li>
+            <li>Hotline: 1900 6868 (8:00 – 21:00)</li>
+          </ul>
+        </div>
+      </div>
+      <hr class="border-secondary my-4" />
+      <p class="small text-white-50 text-center mb-0">© 2026 ReMarket. All rights reserved.</p>
     </div>
+  </footer>
 
-    <!-- MODAL 7 (TV6): Thanh toán VietQR NAPAS 24/7 & Cổng Thanh toán -->
-    <div class="modal fade" id="vietqrPaymentModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header bg-dark text-white border-bottom-0">
-                    <h6 class="modal-title fw-bold d-flex align-items-center gap-2">
-                        <span class="badge bg-warning text-dark"><i class="bi bi-qr-code"></i></span>
-                        Thanh toán Chuyển khoản VietQR
-                    </h6>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Auth Modal -->
+  <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rm-modal">
+        <div class="modal-header border-0 pb-0">
+          <ul class="nav nav-pills rm-auth-tabs" id="authTab" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="login-tab-btn" data-bs-toggle="pill"
+                data-bs-target="#login-pane" type="button" role="tab">Đăng nhập</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="register-tab-btn" data-bs-toggle="pill"
+                data-bs-target="#register-pane" type="button" role="tab">Đăng ký</button>
+            </li>
+          </ul>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+
+        <div class="modal-body pt-3">
+          <div id="auth-alert" class="auth-alert d-none" role="alert"></div>
+
+          <div class="tab-content">
+            <!-- Login Form -->
+            <div class="tab-pane fade show active" id="login-pane" role="tabpanel">
+              <form id="login-form" novalidate>
+                <div class="mb-3">
+                  <label for="login-email" class="form-label small fw-medium">Email</label>
+                  <input type="email" class="form-control rm-input" id="login-email" required placeholder="ban@example.com" />
                 </div>
-                <div class="modal-body p-4 text-center">
-                    <div class="mb-3">
-                        <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill fw-semibold">
-                            <i class="bi bi-lightning-charge-fill"></i> Tự động xác nhận qua Webhook
-                        </span>
-                    </div>
-
-                    <!-- Ảnh VietQR -->
-                    <div class="vietqr-card mb-3 d-inline-block shadow-sm">
-                        <img id="vietqr-image" src="" alt="Mã thanh toán VietQR" style="max-width: 250px; height: auto;" class="rounded-3">
-                        <div class="text-muted small mt-2"><i class="bi bi-phone me-1"></i>Mở app ngân hàng bất kỳ để quét mã</div>
-                    </div>
-
-                    <!-- Chi tiết chuyển khoản -->
-                    <div class="bg-light p-3 rounded-3 text-start small mb-3 border">
-                        <div class="d-flex justify-content-between py-1 border-bottom">
-                            <span class="text-muted">Ngân hàng:</span>
-                            <strong id="vietqr-bank-name">MBBank (Quân Đội)</strong>
-                        </div>
-                        <div class="d-flex justify-content-between py-1 border-bottom">
-                            <span class="text-muted">Số tài khoản:</span>
-                            <span class="d-flex align-items-center gap-2">
-                                <strong id="vietqr-account-no">0987654321</strong>
-                                <button class="btn btn-link btn-sm p-0 text-primary" onclick="copyText('vietqr-account-no')"><i class="bi bi-copy"></i></button>
-                            </span>
-                        </div>
-                        <div class="d-flex justify-content-between py-1 border-bottom">
-                            <span class="text-muted">Số tiền:</span>
-                            <strong id="vietqr-amount" class="text-danger fs-6">0 ₫</strong>
-                        </div>
-                        <div class="d-flex justify-content-between py-1">
-                            <span class="text-muted">Nội dung CK:</span>
-                            <span class="d-flex align-items-center gap-2">
-                                <strong id="vietqr-content" class="text-primary"></strong>
-                                <button class="btn btn-link btn-sm p-0 text-primary" onclick="copyText('vietqr-content')"><i class="bi bi-copy"></i></button>
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Nút Giả lập thanh toán cho thầy cô chấm điểm -->
-                    <button type="button" id="btn-simulate-pay" class="btn btn-success w-100 py-2 rounded-pill fw-bold shadow-sm" onclick="handleSimulatePayment()">
-                        <i class="bi bi-check-circle-fill me-1"></i> ⚡ Giả lập Quét mã / Chuyển khoản thành công
+                <div class="mb-3">
+                  <label for="login-password" class="form-label small fw-medium">Mật khẩu</label>
+                  <div class="password-input-wrap">
+                    <input type="password" class="form-control rm-input" id="login-password" required placeholder="Nhập mật khẩu" />
+                    <button type="button" class="password-toggle-btn" data-toggle-password="login-password" aria-label="Hiện mật khẩu">
+                      <i class="bi bi-eye"></i>
                     </button>
-                    <div class="text-muted extra-small mt-2" style="font-size: 0.78rem;">
-                        (Tính năng dành cho Demo đồ án: Hệ thống sẽ kích hoạt Webhook xác nhận giao dịch ngay lập tức)
-                    </div>
+                  </div>
                 </div>
+                <button type="submit" class="btn rm-btn-primary w-100 mt-2">Đăng nhập</button>
+              </form>
             </div>
-        </div>
-    </div>
 
-    <!-- MODAL 8 (TV6): Khung Chat thời gian thực (Socket.IO Real-time) -->
-    <div class="modal fade" id="chatModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header bg-dark text-white border-bottom-0 py-2 px-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-warning text-dark p-2 rounded-circle"><i class="bi bi-chat-dots-fill"></i></span>
-                        <div>
-                            <h6 class="modal-title fw-bold mb-0 text-white" id="chat-partner-name">Người bán</h6>
-                            <small class="text-white-50" id="chat-product-hint" style="font-size: 0.75rem;"></small>
-                        </div>
-                    </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <!-- Register Form -->
+            <div class="tab-pane fade" id="register-pane" role="tabpanel">
+              <form id="register-form" novalidate>
+                <div class="mb-3">
+                  <label for="reg-name" class="form-label small fw-medium">Họ và tên</label>
+                  <input type="text" class="form-control rm-input" id="reg-name" required placeholder="Nguyễn Văn A" />
                 </div>
-                <div class="modal-body p-3">
-                    <!-- Danh sách tin nhắn cuộn -->
-                    <div id="chat-messages" class="chat-messages-container"></div>
-
-                    <!-- Ô nhập tin nhắn -->
-                    <form class="mt-3 d-flex gap-2" onsubmit="handleSendChatMessage(event)">
-                        <input type="text" id="chat-input" class="form-control rounded-pill px-3" placeholder="Nhập tin nhắn..." autocomplete="off" required>
-                        <button type="submit" class="btn btn-warning rounded-circle px-3 py-2 shadow-sm" title="Gửi">
-                            <i class="bi bi-send-fill"></i>
-                        </button>
-                    </form>
+                <div class="mb-3">
+                  <label for="reg-email" class="form-label small fw-medium">Email</label>
+                  <input type="email" class="form-control rm-input" id="reg-email" required placeholder="ban@example.com" />
                 </div>
+                <div class="mb-3">
+                  <label for="reg-phone" class="form-label small fw-medium">Số điện thoại</label>
+                  <input type="tel" class="form-control rm-input" id="reg-phone" required placeholder="09xxxxxxxx" />
+                </div>
+                <div class="mb-3">
+                  <label for="reg-password" class="form-label small fw-medium">Mật khẩu</label>
+                  <div class="password-input-wrap">
+                    <input type="password" class="form-control rm-input" id="reg-password" required minlength="6" placeholder="Tối thiểu 6 ký tự" />
+                    <button type="button" class="password-toggle-btn" data-toggle-password="reg-password" aria-label="Hiện mật khẩu">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="btn rm-btn-primary w-100 mt-2">Tạo tài khoản</button>
+              </form>
             </div>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 
-    <!-- MODAL 9 (TV6): Danh sách cuộc trò chuyện gần đây -->
-    <div class="modal fade" id="conversationsModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-chat-square-text-fill text-warning me-2"></i>Tin nhắn của bạn</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-3">
-                    <div id="conversations-list" class="list-group list-group-flush rounded-3"></div>
-                </div>
+  <!-- Product Detail Modal -->
+  <div class="modal fade" id="productDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content rm-modal">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold">Chi tiết sản phẩm</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-4">
+            <div class="col-md-6">
+              <div class="rm-detail-img-wrap">
+                <img id="detail-image" src="" alt="Sản phẩm" class="w-100 h-100 object-fit-cover" />
+              </div>
             </div>
+            <div class="col-md-6 d-flex flex-column">
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge rm-cat-badge" id="detail-category">Danh mục</span>
+                <span id="detail-condition"></span>
+              </div>
+              <h4 class="fw-bold mb-2" id="detail-title"></h4>
+              <div class="rm-detail-price mb-3" id="detail-price"></div>
+              <p class="small text-muted mb-3" id="detail-seller"></p>
+              <div class="rm-detail-desc mb-4" id="detail-description"></div>
+              <div class="mt-auto d-flex gap-2">
+                <button type="button" class="btn rm-btn-primary flex-grow-1" id="btn-detail-add-cart">
+                  <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ
+                </button>
+                <button type="button" class="btn rm-btn-outline" id="btn-detail-chat">
+                  <i class="bi bi-chat-dots me-1"></i>Nhắn tin
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 
-    <!-- Vùng hiển thị thông báo nổi (Toast Container) -->
-    <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1200;"></div>
+  <!-- Post Product Modal -->
+  <div class="modal fade" id="postProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rm-modal">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Đăng bán sản phẩm</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <form id="post-product-form">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="post-title" class="form-label small fw-medium">Tên sản phẩm</label>
+              <input type="text" class="form-control rm-input" id="post-title" required placeholder="VD: Tai nghe Sony WH-1000XM4" />
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="post-category" class="form-label small fw-medium">Danh mục</label>
+                <select class="form-select rm-input" id="post-category" required></select>
+              </div>
+              <div class="col-6">
+                <label for="post-condition" class="form-label small fw-medium">Tình trạng</label>
+                <select class="form-select rm-input" id="post-condition" required>
+                  <option value="new">Mới 100%</option>
+                  <option value="like_new" selected>Như mới (99%)</option>
+                  <option value="good">Đã qua sử dụng - Tốt</option>
+                  <option value="fair">Đã qua sử dụng - Khá</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="post-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
+              <input type="number" class="form-control rm-input" id="post-price" required min="1000" step="1000" placeholder="500000" />
+            </div>
+            <div class="mb-3">
+              <label for="post-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
+              <input type="url" class="form-control rm-input" id="post-image" placeholder="https://..." />
+            </div>
+            <div class="mb-0">
+              <label for="post-description" class="form-label small fw-medium">Mô tả chi tiết</label>
+              <textarea class="form-control rm-input" id="post-description" rows="3" required
+                placeholder="Mô tả tình trạng sử dụng, phụ kiện đi kèm..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn rm-btn-outline" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn rm-btn-primary">Đăng bán ngay</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Socket.IO Client -->
-    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <script src="app.js"></script>
+  <!-- Edit Product Modal -->
+  <div class="modal fade" id="editProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rm-modal">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Chỉnh sửa sản phẩm</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <form id="edit-product-form">
+          <input type="hidden" id="edit-id" />
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="edit-title" class="form-label small fw-medium">Tên sản phẩm</label>
+              <input type="text" class="form-control rm-input" id="edit-title" required />
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="edit-category" class="form-label small fw-medium">Danh mục</label>
+                <select class="form-select rm-input" id="edit-category" required></select>
+              </div>
+              <div class="col-6">
+                <label for="edit-condition" class="form-label small fw-medium">Tình trạng</label>
+                <select class="form-select rm-input" id="edit-condition" required>
+                  <option value="new">Mới 100%</option>
+                  <option value="like_new">Như mới (99%)</option>
+                  <option value="good">Đã qua sử dụng - Tốt</option>
+                  <option value="fair">Đã qua sử dụng - Khá</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="edit-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
+              <input type="number" class="form-control rm-input" id="edit-price" required min="1000" step="1000" />
+            </div>
+            <div class="mb-3">
+              <label for="edit-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
+              <input type="url" class="form-control rm-input" id="edit-image" />
+            </div>
+            <div class="mb-0">
+              <label for="edit-description" class="form-label small fw-medium">Mô tả chi tiết</label>
+              <textarea class="form-control rm-input" id="edit-description" rows="3" required></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn rm-btn-outline" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn rm-btn-primary">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cart & Checkout Modal -->
+  <div class="modal fade" id="cartModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content rm-modal">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-cart3 me-2"></i>Giỏ hàng</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <div id="cart-items-list" class="d-flex flex-column gap-3 mb-3"></div>
+
+          <div class="d-flex justify-content-between align-items-center py-3 border-top border-bottom mb-3">
+            <span class="fw-semibold">Tổng thanh toán</span>
+            <span class="fs-5 fw-bold text-primary" id="cart-total">0₫</span>
+          </div>
+
+          <form id="checkout-form">
+            <div class="mb-3">
+              <label for="checkout-address" class="form-label small fw-medium">Địa chỉ nhận hàng</label>
+              <input type="text" class="form-control rm-input" id="checkout-address" required
+                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+            </div>
+            <div class="mb-3">
+              <label for="checkout-note" class="form-label small fw-medium">Ghi chú (tùy chọn)</label>
+              <input type="text" class="form-control rm-input" id="checkout-note" placeholder="Giao giờ hành chính..." />
+            </div>
+            <button type="submit" class="btn rm-btn-primary w-100" id="btn-checkout-submit">
+              Đặt hàng &amp; Tạo mã VietQR
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VietQR Payment Modal -->
+  <div class="modal fade" id="vietqrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rm-modal">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Thanh toán VietQR</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <div class="vietqr-card text-center">
+            <p class="small text-muted mb-2">Quét mã bằng ứng dụng ngân hàng để thanh toán đơn <strong id="vietqr-order-code"></strong></p>
+            <img id="vietqr-img" src="" alt="Mã VietQR" class="vietqr-img mb-3" />
+            <div class="vietqr-details text-start">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted small">Ngân hàng</span>
+                <strong class="small" id="vietqr-bank">MB Bank</strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted small">Số tài khoản</span>
+                <strong class="small" id="vietqr-account">0123456789</strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-muted small">Số tiền</span>
+                <strong class="small text-primary" id="vietqr-amount">0₫</strong>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-muted small">Nội dung CK</span>
+                <strong class="small" id="vietqr-content">RM-ORDER</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn rm-btn-primary w-100" data-bs-dismiss="modal">Tôi đã chuyển khoản</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Modal -->
+  <div class="modal fade" id="chatModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rm-modal">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="chat-partner-name">Nhắn tin</h5>
+            <small class="text-muted" id="chat-product-context"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body p-0">
+          <div class="chat-messages-container" id="chat-messages"></div>
+        </div>
+        <div class="modal-footer p-2">
+          <form id="chat-form" class="d-flex gap-2 w-100">
+            <input type="text" class="form-control rm-input" id="chat-input" placeholder="Nhập tin nhắn..." autocomplete="off" required />
+            <button type="submit" class="btn rm-btn-primary px-3" id="btn-chat-send">
+              <i class="bi bi-send-fill"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
