@@ -28,6 +28,7 @@ DB_NAME = os.getenv('DB_NAME', 'secondhand_marketplace_db')
 
 _pool = None
 
+
 def get_db_pool():
     """Khởi tạo Lazy Connection Pool để đảm bảo biến môi trường đã nạp đầy đủ."""
     global _pool
@@ -51,29 +52,63 @@ def get_db_pool():
         )
     return _pool
 
+
 def get_db_connection():
-    """Lấy 1 kết nối tái sử dụng từ Connection Pool."""
+    """Lấy 1 kết nối tái sử dụng từ Connection Pool (mặc định AUTOCOMMIT = 1)."""
     return get_db_pool().connection()
 
+
 @contextmanager
-def get_db_cursor(commit=False):
+def get_db_transaction():
     """
-    Context manager an toàn: Tự động trả kết nối về Pool và rollback nếu có exception.
-    Sử dụng:
-        with get_db_cursor(commit=True) as cursor:
-            cursor.execute(...)
+    Mở transaction tường minh (BEGIN ... COMMIT/ROLLBACK) cho các luồng ghi nhiều bước
+    hoặc sử dụng SELECT ... FOR UPDATE. Luôn khôi phục AUTOCOMMIT = 1 trước khi trả về Pool.
     """
     conn = get_db_connection()
     try:
+        conn.begin()
         with conn.cursor() as cursor:
-            yield cursor
-        if commit:
-            conn.commit()
-    except Exception as e:
+            yield conn, cursor
+        conn.commit()
+    except Exception:
         try:
             conn.rollback()
         except Exception:
             pass
-        raise e
+        raise
     finally:
-        conn.close()  # Trả connection về Pool
+        try:
+            conn.autocommit(True)
+        except Exception:
+            pass
+        conn.close()
+
+
+@contextmanager
+def get_db_cursor(commit=False):
+    """
+    Context manager an toàn: Tự động mở transaction khi commit=True,
+    trả kết nối về Pool và rollback nếu có exception.
+    """
+    conn = get_db_connection()
+    try:
+        if commit:
+            conn.begin()
+        with conn.cursor() as cursor:
+            yield cursor
+        if commit:
+            conn.commit()
+    except Exception:
+        if commit:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        raise
+    finally:
+        if commit:
+            try:
+                conn.autocommit(True)
+            except Exception:
+                pass
+        conn.close()

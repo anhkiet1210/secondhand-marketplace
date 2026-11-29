@@ -6,7 +6,10 @@ import pytest
 
 # Đảm bảo luôn có JWT_SECRET khi chạy test (kể cả khi thiếu file .env).
 # Phải đặt TRƯỚC khi import main để server và token test dùng cùng một secret.
-os.environ.setdefault("JWT_SECRET", "test-secret-key")
+os.environ["SOCKETIO_ASYNC_MODE"] = "threading"
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-key-at-least-32-bytes-long")
+os.environ.setdefault("PAYMENT_WEBHOOK_SECRET", "test-webhook-secret-key-at-least-32-bytes")
+os.environ.setdefault("ALLOW_PAYMENT_SIMULATION", "true")
 
 from main import app, socketio
 

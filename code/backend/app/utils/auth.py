@@ -2,6 +2,7 @@ import os
 from functools import wraps
 import jwt
 from flask import jsonify, request
+from app.config import get_jwt_secret
 
 def get_jwt_secret() -> str:
     secret = os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY")
@@ -15,19 +16,51 @@ def decode_token(token: str) -> dict:
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        auth_header = request.headers.get("Authorization", "")
-        if not auth_header.startswith("Bearer "):
-            return jsonify({"status": "error", "message": "Thiếu token xác thực"}), 401
+        auth_header = request.headers.get('Authorization', '')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({
+                "status": "error",
+                "message": "Thiếu token xác thực hoặc sai định dạng Bearer!"
+            }), 401
 
         token = auth_header.split(" ", 1)[1].strip()
-        try:
-            payload = decode_token(token)
-        except jwt.ExpiredSignatureError:
-            return jsonify({"status": "error", "message": "Token đã hết hạn"}), 401
-        except jwt.InvalidTokenError:
-            return jsonify({"status": "error", "message": "Token không hợp lệ"}), 401
+        if not token:
+            return jsonify({
+                "status": "error",
+                "message": "Token xác thực không được để trống!"
+            }), 401
 
-        request.user = payload
-        return f(*args, **kwargs)
+        jwt_secret = get_jwt_secret()
+        if not jwt_secret:
+            return jsonify({
+                "status": "error",
+                "message": "Thiếu cấu hình JWT_SECRET trên máy chủ!"
+            }), 500
+
+        try:
+            payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
+            user_id = payload.get('user_id')
+            if user_id is None:
+                return jsonify({
+                    "status": "error",
+                    "message": "Token không hợp lệ (thiếu thông tin người dùng)!"
+                }), 401
+
+            current_user = {
+                'user_id': user_id,
+                'role': payload.get('role') or 'user'
+            }
+        except jwt.ExpiredSignatureError:
+            return jsonify({
+                "status": "error",
+                "message": "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!"
+            }), 401
+        except (jwt.InvalidTokenError, KeyError, TypeError):
+            return jsonify({
+                "status": "error",
+                "message": "Token không hợp lệ!"
+            }), 401
+
+        return f(current_user, *args, **kwargs)
 
     return decorated
