@@ -42,7 +42,7 @@ export function setSubmitButtonLoading(formOrBtn, isLoading, loadingText = 'Đan
   }
 }
 
-export function showToast(message, type = 'primary') {
+export function showToast(message, type = 'primary', onClick = null) {
   const container = document.getElementById('toast-container');
   if (!container) return;
 
@@ -60,7 +60,18 @@ export function showToast(message, type = 'primary') {
   `;
   container.appendChild(toastEl);
 
-  const toast = new bootstrap.Toast(toastEl, { delay: 3200 });
+  const toast = new bootstrap.Toast(toastEl, { delay: onClick ? 8000 : 3200 });
   toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+
+  // Thông báo có hành động (ví dụ mở hội thoại khi có tin nhắn mới): bấm vào nội dung để thực hiện
+  if (typeof onClick === 'function') {
+    const body = toastEl.querySelector('.toast-body');
+    body.style.cursor = 'pointer';
+    body.addEventListener('click', () => {
+      toast.hide();
+      onClick();
+    });
+  }
+
   toast.show();
 }

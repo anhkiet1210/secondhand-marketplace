@@ -19,16 +19,24 @@ Sau khi `git clone`, cấu trúc thư mục của dự án sẽ như sau:
 secondhand-marketplace/
 ├── .gitignore
 ├── README.md                          <-- Tệp hướng dẫn này
+├── docs/                              <-- SRS, quy trình Git, hướng dẫn triển khai
 ├── database/
-│   └── secondhand_marketplace_db.sql  <-- Tệp khởi tạo cấu trúc & dữ liệu mẫu MySQL
+│   ├── secondhand_marketplace_db.sql  <-- Tạo 7 bảng cơ sở (có lệnh DROP TABLE, chỉ chạy lần đầu)
+│   ├── migrate_tv6.py                 <-- Bổ sung bảng MESSAGES, PAYMENTS, cột public_id và index
+│   ├── seed_sample_products.py        <-- Nạp sản phẩm mẫu
+│   └── backup_db.py                   <-- Sao lưu cơ sở dữ liệu
 └── code/
     ├── backend/
+    │   ├── main.py                    <-- Điểm khởi chạy Flask REST API + Socket.IO
+    │   ├── app/                       <-- config, database (connection pool), routes (chat, payment), services
+    │   ├── tests/                     <-- Bộ kiểm thử pytest
     │   ├── .env.example               <-- Tệp mẫu cấu hình biến môi trường
-    │   ├── app.py                     <-- Mã nguồn Flask REST API
     │   └── requirements.txt           <-- Danh sách thư viện Python cần cài
     └── frontend/
         ├── index.html                 <-- Giao diện chính (SPA)
-        └── app.js                     <-- Logic gọi API và xử lý giao diện
+        ├── partials/                  <-- Các khối HTML (navbar, modal, ...)
+        ├── css/                       <-- Stylesheet theo thành phần
+        └── js/                        <-- Logic (modules, services, utils)
 ```
 
 ---
@@ -40,6 +48,8 @@ secondhand-marketplace/
 3. Tìm và mở tệp `database/secondhand_marketplace_db.sql` trong thư mục dự án vừa clone về.
 4. Nhấn biểu tượng **tia sét (Execute)** trên thanh công cụ để chạy toàn bộ script.
 5. Nhấn nút **Refresh** (biểu tượng mũi tên xoay tròn) ở cột **Schemas** bên trái để kiểm tra: cơ sở dữ liệu **`secondhand_marketplace_db`** cùng **7 bảng** (`USERS`, `CATEGORIES`, `PRODUCTS`, `PRODUCT_IMAGES`, `CART_ITEMS`, `ORDERS`, `ORDER_ITEMS`) đã xuất hiện đầy đủ.
+
+> **Cảnh báo:** tệp SQL này bắt đầu bằng `DROP TABLE IF EXISTS ...` nên chạy lại sẽ **xóa toàn bộ dữ liệu**. Chỉ chạy một lần khi khởi tạo. Các bảng `MESSAGES`, `PAYMENTS` (chat, thanh toán) và cột `PRODUCT_IMAGES.public_id` chưa có ở bước này, sẽ được tạo bởi migration ở **Bước 3**.
 
 ---
 
@@ -63,7 +73,8 @@ DB_PASSWORD=nhap_mat_khau_mysql_cua_ban
 DB_NAME=secondhand_marketplace_db
 
 # 2. Khóa bí mật tạo JWT Token (có thể giữ nguyên chuỗi mặc định)
-JWT_SECRET_KEY=secondhand_marketplace_secret_key_2026
+#    Tên biến chuẩn là JWT_SECRET (JWT_SECRET_KEY cũ vẫn được chấp nhận)
+JWT_SECRET=secondhand_marketplace_secret_key_2026
 
 # 3. Cấu hình Cloudinary để upload ảnh thật (Lấy thông tin nhóm trưởng gửi)
 CLOUDINARY_CLOUD_NAME=ten_cloud_cua_nhom
@@ -102,9 +113,14 @@ CLOUDINARY_API_SECRET=api_secret_cua_nhom
    ```bash
    pip install -r requirements.txt
    ```
-5. Khởi chạy server Back-end:
+5. Chạy migration để tạo thêm bảng `MESSAGES`, `PAYMENTS`, cột `public_id` và các index (**bắt buộc**, nếu bỏ qua thì chat, thanh toán và đăng bán sản phẩm sẽ lỗi). Cần đã điền `.env` ở Bước 2; lệnh an toàn khi chạy nhiều lần:
    ```bash
-   python app.py
+   python ../../database/migrate_tv6.py
+   ```
+   *(Không chạy `optimize_and_extra_features.sql` trên MySQL 8: tệp đó dùng cú pháp `IF NOT EXISTS` của MariaDB.)*
+6. Khởi chạy server Back-end:
+   ```bash
+   python main.py
    ```
    Nếu Terminal hiển thị `Running on http://127.0.0.1:5000` nghĩa là server API và kết nối MySQL đã hoạt động bình thường. **Giữ nguyên cửa sổ Terminal này chạy trong suốt quá trình sử dụng.**
 
@@ -120,11 +136,28 @@ CLOUDINARY_API_SECRET=api_secret_cua_nhom
 
 ## 7. Xử lý một số lỗi thường gặp
 
-* **Lỗi `Access denied for user 'root'@'localhost'` khi chạy `python app.py`:**
+* **Lỗi `Access denied for user 'root'@'localhost'` khi chạy `python main.py`:**
   * Sai mật khẩu MySQL trong tệp `code/backend/.env`. Hãy mở lại `.env` và kiểm tra giá trị `DB_PASSWORD` (đảm bảo không thừa dấu cách ở cuối dòng).
 * **Lỗi `Unknown database 'secondhand_marketplace_db'`:**
   * Bạn chưa chạy tệp `database/secondhand_marketplace_db.sql` trong MySQL Workbench. Hãy quay lại **Bước 1**.
 * **Lỗi khi đăng bán sản phẩm báo `Must supply api_key` hoặc lỗi Cloudinary:**
-  * Kiểm tra lại 3 dòng `CLOUDINARY_...` trong tệp `.env` xem đã điền đủ và chính xác chưa, sau đó khởi động lại `python app.py` (`Ctrl + C` rồi chạy lại).
+  * Kiểm tra lại 3 dòng `CLOUDINARY_...` trong tệp `.env` xem đã điền đủ và chính xác chưa, sau đó khởi động lại `python main.py` (`Ctrl + C` rồi chạy lại).
 * **Front-end báo lỗi `Failed to fetch`:**
-  * Server Flask chưa được bật hoặc đã tắt. Kiểm tra lại Terminal đang chạy `python app.py` ở cổng `5000`.
+  * Server Flask chưa được bật hoặc đã tắt. Kiểm tra lại Terminal đang chạy `python main.py` ở cổng `5000`.
+* **Đăng nhập báo `Thiếu cấu hình JWT_SECRET`:**
+  * Trong `code/backend/.env` chưa có `JWT_SECRET` (hoặc `JWT_SECRET_KEY`). Thêm dòng `JWT_SECRET=...` rồi khởi động lại server.
+* **Lỗi `Table '...messages' doesn't exist`, `Table '...payments' doesn't exist` hoặc `Unknown column 'public_id'`:**
+  * Chưa chạy migration. Thực hiện `python ../../database/migrate_tv6.py` trong `code/backend` (xem **Bước 3**).
+
+---
+
+## 8. Chạy kiểm thử (pytest)
+
+Trong `code/backend` (đã kích hoạt `venv`):
+
+```bash
+pytest
+```
+
+* `tests/test_auth.py`, `tests/test_products.py`, `tests/test_payment.py`, `tests/test_chat.py` chạy offline (giả lập DB), không cần MySQL hay server.
+* `tests/test_tv6_features.py` là kiểm thử tích hợp: cần bật server (`python main.py`) và đã chạy migration. Nếu server chưa chạy, các test này tự động bị bỏ qua (skip).

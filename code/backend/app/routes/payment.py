@@ -9,6 +9,7 @@ import datetime
 import urllib.parse
 from flask import Blueprint, jsonify, request
 from app.database import get_db_cursor
+from app.config import get_jwt_secret
 from functools import wraps
 import jwt
 
@@ -26,7 +27,7 @@ def token_required(f):
         if not auth_header or not auth_header.startswith('Bearer '):
             return jsonify({"status": "error", "message": "Thiếu token xác thực!"}), 401
         token = auth_header.split(" ")[1]
-        jwt_secret = os.getenv('JWT_SECRET') or os.getenv('JWT_SECRET_KEY')
+        jwt_secret = get_jwt_secret()
         try:
             payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
             current_user = {'user_id': payload['user_id'], 'role': payload.get('role', 'user')}

@@ -9,6 +9,7 @@ import datetime
 from flask import Blueprint, jsonify, request
 from flask_socketio import emit, join_room, leave_room
 from app.database import get_db_cursor
+from app.config import get_jwt_secret
 from functools import wraps
 import jwt
 
@@ -21,7 +22,7 @@ def token_required(f):
         if not auth_header or not auth_header.startswith('Bearer '):
             return jsonify({"status": "error", "message": "Thiếu token xác thực!"}), 401
         token = auth_header.split(" ")[1]
-        jwt_secret = os.getenv('JWT_SECRET') or os.getenv('JWT_SECRET_KEY')
+        jwt_secret = get_jwt_secret()
         try:
             payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
             current_user = {'user_id': payload['user_id'], 'role': payload.get('role', 'user')}
@@ -35,6 +36,23 @@ def get_room_id(user1_id, user2_id):
     """Tạo Room ID duy nhất và đối xứng giữa 2 người dùng."""
     u1, u2 = sorted([int(user1_id), int(user2_id)])
     return f"chat_{u1}_{u2}"
+
+
+# Được gán trong register_socket_events() để route REST có thể đẩy sự kiện realtime.
+_socketio = None
+
+
+def push_new_message(msg_data):
+    """
+    Đẩy tin nhắn mới tới người nhận theo thời gian thực qua phòng riêng user_<receiver_id>.
+    Lỗi realtime không được làm hỏng việc gửi tin (tin đã lưu vào DB).
+    """
+    if _socketio is None:
+        return
+    try:
+        _socketio.emit('new_message_notification', msg_data, to=f"user_{msg_data['receiver_id']}")
+    except Exception as e:
+        print(f"Cảnh báo: không thể đẩy tin nhắn realtime: {e}")
 
 
 @chat_bp.route('/conversations', methods=['GET'])
@@ -157,23 +175,31 @@ def send_message_api(current_user):
             msg_id = cursor.lastrowid
 
             cursor.execute("""
-                SELECT m.id, m.sender_id, m.receiver_id, m.content, m.created_at, m.product_id
-                FROM MESSAGES m WHERE m.id = %s
+                SELECT m.id, m.sender_id, m.receiver_id, m.content, m.created_at, m.product_id,
+                       u.full_name AS sender_name
+                FROM MESSAGES m
+                JOIN USERS u ON u.id = m.sender_id
+                WHERE m.id = %s
             """, (msg_id,))
             new_msg = cursor.fetchone()
             if new_msg.get('created_at'):
                 new_msg['created_at'] = new_msg['created_at'].strftime('%Y-%m-%d %H:%M:%S')
 
-            return jsonify({
-                "status": "success",
-                "message": "Đã gửi tin nhắn thành công!",
-                "data": new_msg
-            }), 201
+        # Đẩy realtime tới người nhận sau khi DB đã commit thành công
+        push_new_message(new_msg)
+
+        return jsonify({
+            "status": "success",
+            "message": "Đã gửi tin nhắn thành công!",
+            "data": new_msg
+        }), 201
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
 def register_socket_events(socketio):
     """Đăng ký các sự kiện WebSocket Socket.IO đã xác thực JWT."""
+    global _socketio
+    _socketio = socketio
     connected_users = {}
 
     @socketio.on('connect')
@@ -190,7 +216,7 @@ def register_socket_events(socketio):
         if token.startswith('Bearer '):
             token = token.split(' ')[1]
 
-        jwt_secret = os.getenv('JWT_SECRET') or os.getenv('JWT_SECRET_KEY')
+        jwt_secret = get_jwt_secret()
         try:
             payload = jwt.decode(token, jwt_secret, algorithms=['HS256'])
             user_id = payload.get('user_id')

@@ -80,6 +80,31 @@ export function setActiveCategory(categoryVal) {
   applyFiltersAndRender();
 }
 
+// Backend phân trang (mặc định 12, tối đa 50 sản phẩm/trang), trong khi giao diện lọc và
+// phân trang phía client. Vì vậy cần gom đủ mọi trang để không làm mất sản phẩm.
+const PRODUCTS_PAGE_LIMIT = 50;
+const PRODUCTS_MAX_PAGES = 20; // chặn tối đa 1000 sản phẩm để tránh vòng lặp bất thường
+
+async function fetchAllProducts() {
+  const first = await apiRequest(`/products?page=1&limit=${PRODUCTS_PAGE_LIMIT}`);
+  if (Array.isArray(first)) return first;
+
+  const products = [...(first?.products || [])];
+  const totalPages = Math.min(Number(first?.pagination?.total_pages) || 1, PRODUCTS_MAX_PAGES);
+
+  if (totalPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, i) =>
+        apiRequest(`/products?page=${i + 2}&limit=${PRODUCTS_PAGE_LIMIT}`)
+      )
+    );
+    rest.forEach((data) => products.push(...(data?.products || [])));
+  }
+
+  // Loại trùng theo id phòng khi dữ liệu thay đổi giữa các lần gọi
+  return [...new Map(products.map((p) => [p.id, p])).values()];
+}
+
 export async function loadProducts() {
   const grid = document.getElementById('product-grid');
   if (!grid) return;
@@ -94,8 +119,7 @@ export async function loadProducts() {
   `;
 
   try {
-    const data = await apiRequest('/products');
-    state.allProducts = Array.isArray(data) ? data : data?.products || [];
+    state.allProducts = await fetchAllProducts();
     applyFiltersAndRender();
   } catch (err) {
     grid.innerHTML = `

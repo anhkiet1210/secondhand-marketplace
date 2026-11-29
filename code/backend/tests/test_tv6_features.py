@@ -12,6 +12,21 @@ import requests
 # Đảm bảo import được backend app
 BASE_URL = "http://127.0.0.1:5000"
 
+
+def _server_is_up():
+    try:
+        requests.get(f"{BASE_URL}/", timeout=2)
+        return True
+    except requests.exceptions.RequestException:
+        return False
+
+
+@pytest.fixture(scope="module", autouse=True)
+def require_live_server():
+    """Các test trong tệp này là test tích hợp: cần server + MySQL thật đang chạy."""
+    if not _server_is_up():
+        pytest.skip(f"Server chưa chạy tại {BASE_URL} (chạy `python main.py` trước); bỏ qua test tích hợp.")
+
 def test_categories_endpoint():
     """Kiểm tra endpoint lấy danh mục hàng hóa."""
     res = requests.get(f"{BASE_URL}/api/categories")
@@ -66,10 +81,12 @@ def test_security_auth_and_sql_injection():
 
 def test_vietqr_payment_flow():
     """
-    Kiểm tra luồng thanh toán VietQR và Webhook:
-    1. Đăng ký & Đăng nhập 1 User test
-    2. Kiểm tra tạo mã thanh toán VietQR
-    3. Giả lập thanh toán thành công và xác nhận đơn hàng
+    Smoke test tích hợp cho các tính năng TV6 trên server + MySQL thật:
+    1. Đăng ký & đăng nhập (xác nhận JWT_SECRET đã cấu hình trên server)
+    2. Chat API đọc được bảng MESSAGES (migration đã chạy)
+    3. Payment API đọc được bảng PAYMENTS (migration đã chạy)
+    4. create-qr với đơn không tồn tại trả 404 (route và xác thực JWT hoạt động)
+    Luồng tạo mã VietQR thành công được kiểm thử offline ở tests/test_payment.py.
     """
     # Tạo user test
     test_email = f"test_tv6_{os.urandom(4).hex()}@example.com"
@@ -79,22 +96,48 @@ def test_vietqr_payment_flow():
         "full_name": "Test TV6 User",
         "phone": "0912345678"
     })
-    assert r_reg.status_code in [201, 200, 400]
+    assert r_reg.status_code in [201, 200, 400], (
+        f"POST /api/register lỗi {r_reg.status_code}: {r_reg.text}"
+    )
 
     # Đăng nhập lấy JWT Token
     r_login = requests.post(f"{BASE_URL}/api/login", json={
         "email": test_email,
         "password": "Password123@"
     })
-    assert r_login.status_code == 200
+    assert r_login.status_code == 200, (
+        f"POST /api/login lỗi {r_login.status_code}: {r_login.text} "
+        "(nếu báo thiếu JWT_SECRET: thêm JWT_SECRET vào code/backend/.env rồi khởi động lại server)"
+    )
     token = r_login.json().get("token")
     headers = {"Authorization": f"Bearer {token}"}
 
     # Kiểm tra endpoint chat conversations
     r_conv = requests.get(f"{BASE_URL}/api/chat/conversations", headers=headers)
-    assert r_conv.status_code == 200
+    assert r_conv.status_code == 200, (
+        f"GET /api/chat/conversations lỗi {r_conv.status_code}: {r_conv.text} "
+        "(kiểm tra bảng MESSAGES; chạy database/migrate_tv6.py nếu chưa migrate)"
+    )
 
-    print("\n[PASS] Full TV6 User Flow: Register, Login JWT, Chat API verified.")
+    # Payment API đọc được bảng PAYMENTS (đơn không tồn tại -> chưa có giao dịch)
+    r_status = requests.get(f"{BASE_URL}/api/payment/status/999999999", timeout=5)
+    assert r_status.status_code == 200, (
+        f"GET /api/payment/status lỗi {r_status.status_code}: {r_status.text} "
+        "(kiểm tra bảng PAYMENTS; chạy database/migrate_tv6.py nếu chưa migrate)"
+    )
+
+    # create-qr với đơn không tồn tại phải trả 404 (xác thực JWT + truy vấn ORDERS hoạt động)
+    r_qr = requests.post(
+        f"{BASE_URL}/api/payment/create-qr",
+        json={"order_id": 999999999},
+        headers=headers,
+        timeout=5,
+    )
+    assert r_qr.status_code == 404, (
+        f"POST /api/payment/create-qr mong đợi 404, nhận {r_qr.status_code}: {r_qr.text}"
+    )
+
+    print("\n[PASS] TV6 smoke flow: Register, Login JWT, Chat + Payment tables, create-qr 404 verified.")
 
 
 if __name__ == '__main__':

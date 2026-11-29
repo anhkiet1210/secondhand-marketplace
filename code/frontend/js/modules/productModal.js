@@ -54,46 +54,70 @@ function getSellerName(product = {}) {
   );
 }
 
-export function openProductDetail(product) {
-  const imgEl = document.getElementById('detail-image');
-  const images = extractProductImages(product);
-  const sellerName = getSellerName(product);
+let activeDetailRequestId = 0;
 
-  if (imgEl) {
-    imgEl.src = images[0] || PLACEHOLDER_IMG;
-    imgEl.onerror = () => {
-      imgEl.src = PLACEHOLDER_IMG;
-    };
-  }
+export async function openProductDetail(product) {
+  const requestId = ++activeDetailRequestId;
 
-  document.getElementById('detail-title').textContent = product.title || '';
-  document.getElementById('detail-price').textContent = formatPrice(product.price);
-  document.getElementById('detail-category').textContent = getProductCategoryLabel(product);
-  document.getElementById('detail-condition').innerHTML = formatConditionBadge(
-    product.condition_status || product.condition
-  );
-  document.getElementById('detail-seller').textContent = `Người bán: ${sellerName}`;
-  document.getElementById('detail-description').textContent =
-    product.description || 'Chưa có mô tả chi tiết.';
+  const renderDetail = (item, isLoadingDesc = false) => {
+    const imgEl = document.getElementById('detail-image');
+    const images = extractProductImages(item);
+    const sellerName = getSellerName(item);
 
-  const addBtn = document.getElementById('btn-detail-add-cart');
-  const chatBtn = document.getElementById('btn-detail-chat');
+    if (imgEl) {
+      imgEl.src = images[0] || PLACEHOLDER_IMG;
+      imgEl.onerror = () => {
+        imgEl.src = PLACEHOLDER_IMG;
+      };
+    }
 
-  const isOwnProduct = state.user && String(product.seller_id) === String(state.user.id);
-  if (addBtn) {
-    addBtn.disabled = Boolean(isOwnProduct);
-    addBtn.textContent = isOwnProduct ? 'Sản phẩm của bạn' : 'Thêm vào giỏ';
-    addBtn.onclick = () => addToCart(product);
-  }
-  if (chatBtn) {
-    chatBtn.disabled = Boolean(isOwnProduct);
-    chatBtn.onclick = () => {
-      hideModal('productDetailModal');
-      openChatModal(product.seller_id, sellerName, product.id, product.title);
-    };
-  }
+    document.getElementById('detail-title').textContent = item.title || '';
+    document.getElementById('detail-price').textContent = formatPrice(item.price);
+    document.getElementById('detail-category').textContent = getProductCategoryLabel(item);
+    document.getElementById('detail-condition').innerHTML = formatConditionBadge(
+      item.condition_status || item.condition
+    );
+    document.getElementById('detail-seller').textContent = `Người bán: ${sellerName}`;
+    document.getElementById('detail-description').textContent = isLoadingDesc
+      ? 'Đang tải mô tả chi tiết...'
+      : item.description || 'Chưa có mô tả chi tiết.';
 
+    const addBtn = document.getElementById('btn-detail-add-cart');
+    const chatBtn = document.getElementById('btn-detail-chat');
+    const isOwnProduct = state.user && String(item.seller_id) === String(state.user.id);
+
+    if (addBtn) {
+      addBtn.disabled = Boolean(isOwnProduct);
+      addBtn.innerHTML = isOwnProduct
+        ? 'Sản phẩm của bạn'
+        : '<i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ';
+      addBtn.onclick = () => addToCart(item);
+    }
+    if (chatBtn) {
+      chatBtn.disabled = Boolean(isOwnProduct);
+      chatBtn.onclick = () => {
+        hideModal('productDetailModal');
+        openChatModal(item.seller_id, sellerName, item.id, item.title);
+      };
+    }
+  };
+
+  renderDetail(product, !product.description);
   showModal('productDetailModal');
+
+  if (!product?.id) return;
+  try {
+    const data = await apiRequest(`/products/${product.id}`);
+    if (requestId !== activeDetailRequestId) return;
+    const fullProduct = data?.product || data;
+    if (fullProduct) {
+      renderDetail({ ...product, ...fullProduct }, false);
+    }
+  } catch {
+    if (requestId === activeDetailRequestId && !product.description) {
+      document.getElementById('detail-description').textContent = 'Chưa có mô tả chi tiết.';
+    }
+  }
 }
 
 export function openPostProductModal() {

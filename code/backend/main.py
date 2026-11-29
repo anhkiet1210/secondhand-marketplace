@@ -13,6 +13,7 @@ load_dotenv()
 
 # 2. Khởi tạo ứng dụng Flask, SocketIO và Connection Pooling (TV6)
 from app.database import get_db_connection, get_db_pool, get_db_cursor
+from app.config import get_jwt_secret
 from app.routes.payment import payment_bp
 from app.routes.chat import chat_bp, register_socket_events
 from app.services.cloudinary_service import upload_image, delete_image_by_public_id, cleanup_orphan_images
@@ -39,7 +40,7 @@ def token_required(f):
             return jsonify({"message": "Thiếu token xác thực hoặc sai định dạng Bearer!"}), 401
 
         token = auth_header.split(" ")[1]
-        jwt_secret = os.getenv('JWT_SECRET')
+        jwt_secret = get_jwt_secret()
 
         try:
             # Giải mã token bằng JWT_SECRET
@@ -135,10 +136,10 @@ def login():
 
     email = data['email'].strip().lower()
     password = data['password']
-    jwt_secret = os.getenv('JWT_SECRET')
+    jwt_secret = get_jwt_secret()
 
     if not jwt_secret:
-        return jsonify({"message": "Thiếu cấu hình JWT_SECRET trên máy chủ!"}), 500
+        return jsonify({"message": "Thiếu cấu hình JWT_SECRET (hoặc JWT_SECRET_KEY) trên máy chủ!"}), 500
 
     conn = get_db_connection()
     try:
@@ -163,7 +164,7 @@ def login():
                 'role': user['role'],
                 'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
             }
-            token = jwt.encode(payload, jwt_secret, algorithm='HS256')
+            token = jwt.encode(payload, get_jwt_secret(), algorithm="HS256")
 
             return jsonify({
                 "message": "Đăng nhập thành công!",
@@ -356,13 +357,13 @@ def get_products():
 
     where_clause = " WHERE " + " AND ".join(conditions)
 
-    # Xử lý sắp xếp
+    # Xử lý sắp xếp (p.id làm tiêu chí phụ để thứ tự ổn định khi phân trang)
     order_map = {
-        'newest': 'p.created_at DESC',
-        'price_asc': 'p.price ASC',
-        'price_desc': 'p.price DESC'
+        'newest': 'p.created_at DESC, p.id DESC',
+        'price_asc': 'p.price ASC, p.id DESC',
+        'price_desc': 'p.price DESC, p.id DESC'
     }
-    order_clause = f" ORDER BY {order_map.get(sort_by, 'p.created_at DESC')}"
+    order_clause = f" ORDER BY {order_map.get(sort_by, order_map['newest'])}"
 
     conn = get_db_connection()
     try:

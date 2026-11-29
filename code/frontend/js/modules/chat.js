@@ -15,8 +15,12 @@ export async function openChatModal(partnerId, partnerName, productId = null, pr
     partnerName,
     productId,
     productTitle,
-    renderedIds: new Set()
+    renderedIds: new Set(),
+    // Tin realtime đến trong lúc đang tải lịch sử được giữ lại rồi hiển thị sau
+    loading: true,
+    pending: []
   };
+  const chat = state.activeChat;
 
   document.getElementById('chat-partner-name').textContent = partnerName || 'Người bán';
   document.getElementById('chat-product-context').textContent = productTitle ? `Về: ${productTitle}` : '';
@@ -27,6 +31,8 @@ export async function openChatModal(partnerId, partnerName, productId = null, pr
 
   try {
     const data = await apiRequest(`/chat/history/${partnerId}`);
+    if (state.activeChat !== chat) return; // người dùng đã chuyển sang hội thoại khác
+
     const messages = Array.isArray(data) ? data : data?.messages || [];
     messagesEl.innerHTML = '';
 
@@ -36,7 +42,13 @@ export async function openChatModal(partnerId, partnerName, productId = null, pr
       messages.forEach((m) => appendChatMessage(m));
     }
   } catch {
+    if (state.activeChat !== chat) return;
     messagesEl.innerHTML = `<p class="small text-muted text-center my-auto">Bắt đầu cuộc trò chuyện mới.</p>`;
+  } finally {
+    if (state.activeChat === chat) {
+      chat.loading = false;
+      chat.pending.splice(0).forEach((m) => appendChatMessage(m));
+    }
   }
 }
 
@@ -65,6 +77,35 @@ export function appendChatMessage(msg) {
   `;
   messagesEl.appendChild(bubble);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function isChatModalOpen() {
+  return document.getElementById('chatModal')?.classList.contains('show') === true;
+}
+
+// Được gọi khi server đẩy tin nhắn mới tới người dùng hiện tại (Socket.IO).
+export function handleIncomingMessage(msg) {
+  if (!msg || !state.user) return;
+  // Tin do chính mình gửi đã được hiển thị từ phản hồi của API
+  if (String(msg.sender_id) === String(state.user.id)) return;
+
+  const chat = state.activeChat;
+  const isCurrentChat =
+    isChatModalOpen() && chat.partnerId && String(msg.sender_id) === String(chat.partnerId);
+
+  if (isCurrentChat) {
+    if (chat.loading) {
+      chat.pending.push(msg);
+    } else {
+      appendChatMessage(msg);
+    }
+    return;
+  }
+
+  const who = msg.sender_name ? `từ ${msg.sender_name}` : 'mới';
+  showToast(`Bạn có tin nhắn ${who}. Bấm để trả lời.`, 'info', () =>
+    openChatModal(msg.sender_id, msg.sender_name || 'Người dùng', msg.product_id ?? null)
+  );
 }
 
 export async function handleSendMessage(e) {

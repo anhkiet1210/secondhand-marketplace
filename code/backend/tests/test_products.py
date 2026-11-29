@@ -70,5 +70,9 @@ def test_get_categories_mocked_db(mock_get_conn, client):
     assert data["categories"][0]["slug"] == "dien-tu"
 
 
+# tests/test_products.py
 def test_socketio_connect(socket_client):
     assert socket_client.is_connected() is True
+
+def test_socketio_rejects_without_token(anon_socket_client):
+    assert anon_socket_client.is_connected() is False

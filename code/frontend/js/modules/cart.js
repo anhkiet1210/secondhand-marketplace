@@ -119,11 +119,12 @@ export async function addToCart(productOrId, quantity = 1) {
   }
 }
 
-export async function removeFromCart(itemId) {
-  if (!state.token || !itemId) return;
+// Backend xóa theo product_id (DELETE /api/cart/<product_id>), không phải cart_item_id.
+export async function removeFromCart(productId) {
+  if (!state.token || !productId) return;
 
   try {
-    await apiRequest(`/cart/${itemId}`, { method: 'DELETE' });
+    await apiRequest(`/cart/${productId}`, { method: 'DELETE' });
     await loadCart();
     showToast('Đã xóa sản phẩm khỏi giỏ hàng.', 'info');
   } catch (err) {
@@ -165,7 +166,7 @@ export function renderCartModal() {
             ${formatPrice(item.price)}${item.quantity > 1 ? ` × ${item.quantity}` : ''}
           </div>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-cart="${escapeHtml(item.cart_item_id)}" aria-label="Xóa">
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-cart="${escapeHtml(item.product_id)}" aria-label="Xóa">
           <i class="bi bi-trash"></i>
         </button>
       </div>
