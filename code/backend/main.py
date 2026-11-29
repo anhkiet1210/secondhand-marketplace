@@ -1,4 +1,14 @@
 import os
+
+# BẮT BUỘC đặt trước mọi import khác (flask, pymysql, app.database...)
+ASYNC_MODE = os.getenv('SOCKETIO_ASYNC_MODE', 'gevent').strip().lower()
+if ASYNC_MODE == 'gevent':
+    try:
+        from gevent import monkey
+        monkey.patch_all()
+    except ImportError:
+        ASYNC_MODE = 'threading'
+
 import datetime
 import bcrypt
 import jwt
@@ -22,7 +32,13 @@ app = Flask(__name__)
 CORS(app)
 
 # Cấu hình WebSockets SocketIO cho tính năng Chat thời gian thực
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(
+    app,
+    cors_allowed_origins="*",
+    async_mode=ASYNC_MODE,
+    ping_timeout=60,
+    ping_interval=25
+)
 register_socket_events(socketio)
 
 # Đăng ký các Blueprint tính năng phụ (Thanh toán VietQR/VNPAY và Chat Realtime)
@@ -310,9 +326,14 @@ def create_product(current_user):
 
             conn.commit()
 
+        success_msg = (
+            "Đăng bán sản phẩm thành công!"
+            if default_status == 'active'
+            else "Đăng bán sản phẩm thành công! Sản phẩm đang ở trạng thái chờ duyệt (pending)."
+        )
         return jsonify({
             "status": "success",
-            "message": "Đăng bán sản phẩm thành công! Sản phẩm đang ở trạng thái chờ duyệt (pending).",
+            "message": success_msg,
             "product_id": product_id
         }), 201
 
@@ -1438,4 +1459,10 @@ def delete_product(current_user, product_id):
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
     is_debug = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
-    socketio.run(app, host='0.0.0.0', debug=is_debug, port=port, allow_unsafe_werkzeug=is_debug)
+    socketio.run(
+        app,
+        host='0.0.0.0',
+        port=port,
+        debug=is_debug,
+        allow_unsafe_werkzeug=(ASYNC_MODE == 'threading' and is_debug)
+    )

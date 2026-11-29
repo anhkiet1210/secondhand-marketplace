@@ -10,3 +10,6 @@ DBUtils==3.2.0
 flask-socketio==5.7.2
 requests==2.34.2
 pytest==9.2.0
+gunicorn>=21.2.0
+gevent>=24.2.1
+gevent-websocket>=0.10.1
