@@ -57,6 +57,14 @@ def _executed_sql(cursor):
     return [str(call.args[0]) for call in cursor.execute.call_args_list]
 
 
+def _has_write_sql(cursor):
+    """Kiểm tra có câu lệnh ghi dữ liệu (INSERT/UPDATE/DELETE) hay không, tránh khớp nhầm SELECT ... FOR UPDATE."""
+    return any(
+        sql.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        for sql in _executed_sql(cursor)
+    )
+
+
 def _sign(raw_bytes: bytes, secret: str = WEBHOOK_SECRET) -> str:
     return hmac.new(secret.encode("utf-8"), raw_bytes, hashlib.sha256).hexdigest()
 
@@ -133,7 +141,7 @@ def test_create_qr_forbidden_for_other_buyer(client, auth_headers):
         res = client.post("/api/payment/create-qr", headers=auth_headers, json={"order_id": 7})
 
     assert res.status_code == 403
-    assert not any("PAYMENTS" in sql and "INSERT" in sql for sql in _executed_sql(cursor))
+    assert not _has_write_sql(cursor)
 
 
 def test_create_qr_allows_admin_for_any_order(client, admin_headers):
@@ -171,9 +179,7 @@ def test_create_qr_already_paid_returns_flag_without_writing(client, auth_header
     body = res.get_json()
     assert body["already_paid"] is True
     assert "data" not in body
-    sql_list = _executed_sql(cursor)
-    assert not any("INSERT INTO PAYMENTS" in sql for sql in sql_list)
-    assert not any("UPDATE PAYMENTS" in sql for sql in sql_list)
+    assert not _has_write_sql(cursor)
 
 
 def test_create_qr_rejects_completed_order_without_payment(client, auth_headers):
@@ -374,7 +380,7 @@ def test_webhook_rejects_cancelled_order(client, webhook_secret):
         res = _post_signed_webhook(client, _webhook_body())
 
     assert res.status_code == 400
-    assert not any("UPDATE" in sql for sql in _executed_sql(cursor))
+    assert not _has_write_sql(cursor)
 
 
 def test_webhook_is_idempotent_for_completed_payment(client, webhook_secret):
@@ -385,7 +391,7 @@ def test_webhook_is_idempotent_for_completed_payment(client, webhook_secret):
         res = _post_signed_webhook(client, _webhook_body())
 
     assert res.status_code == 200
-    assert not any("UPDATE" in sql for sql in _executed_sql(cursor))
+    assert not _has_write_sql(cursor)
 
 
 def test_webhook_accepts_valid_hmac_header_signature(client, webhook_secret):
