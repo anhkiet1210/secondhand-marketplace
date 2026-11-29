@@ -88,6 +88,41 @@ def run_migration():
     """)
     print("-> Table PAYMENTS verified/created")
 
+    # 5. ORDERS.note: ghi chú của người mua khi đặt hàng (create_order lưu vào cột này)
+    cursor.execute("""
+        SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'ORDERS'
+          AND COLUMN_NAME = 'note'
+    """)
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("ALTER TABLE ORDERS ADD COLUMN note TEXT NULL AFTER shipping_address")
+        print("-> Added column note to ORDERS")
+    else:
+        print("-> Column ORDERS.note already exists")
+
+    # 6. ORDER_ITEMS.product_id không được UNIQUE: đơn bị hủy trả sản phẩm về 'active' nhưng
+    #    dòng ORDER_ITEMS vẫn còn, nên nếu giữ UNIQUE thì lần đặt mua tiếp theo sẽ lỗi trùng khóa.
+    #    Tạo index thường TRƯỚC để khóa ngoại luôn có index hỗ trợ, rồi mới bỏ index UNIQUE.
+    cursor.execute("""
+        SELECT INDEX_NAME FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'ORDER_ITEMS'
+          AND NON_UNIQUE = 0
+          AND INDEX_NAME <> 'PRIMARY'
+        GROUP BY INDEX_NAME
+        HAVING COUNT(*) = 1 AND MAX(COLUMN_NAME) = 'product_id'
+    """)
+    unique_product_indexes = [row[0] for row in cursor.fetchall()]
+    if unique_product_indexes:
+        add_index_if_not_exists('ORDER_ITEMS', 'idx_order_items_product', 'product_id')
+        for index_name in unique_product_indexes:
+            cursor.execute(f"ALTER TABLE ORDER_ITEMS DROP INDEX `{index_name}`")
+            print(f"-> Dropped UNIQUE index {index_name} on ORDER_ITEMS.product_id")
+    else:
+        add_index_if_not_exists('ORDER_ITEMS', 'idx_order_items_product', 'product_id')
+        print("-> ORDER_ITEMS.product_id is not UNIQUE (OK)")
+
     conn.close()
     print("=== TV6 Migration Completed Successfully! ===")
 

@@ -4,12 +4,18 @@ import os
 import jwt
 import pytest
 
-# Đảm bảo luôn có JWT_SECRET khi chạy test (kể cả khi thiếu file .env).
-# Phải đặt TRƯỚC khi import main để server và token test dùng cùng một secret.
+# Các biến môi trường dành riêng cho test. PHẢI đặt TRƯỚC khi import main, vì main gọi load_dotenv()
+# (không ghi đè biến đã có) nên giá trị ở đây luôn thắng .env của từng máy, giúp test chạy
+# giống nhau dù có hay không có file .env.
+# - Không dùng gevent trong test (monkey.patch_all sẽ vá cả pytest/requests).
 os.environ["SOCKETIO_ASYNC_MODE"] = "threading"
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-key-at-least-32-bytes-long")
 os.environ.setdefault("PAYMENT_WEBHOOK_SECRET", "test-webhook-secret-key-at-least-32-bytes")
 os.environ.setdefault("ALLOW_PAYMENT_SIMULATION", "true")
+# Tài khoản nhận tiền VietQR là bắt buộc: thiếu thì /api/payment/create-qr trả về lỗi 500
+os.environ["VIETQR_BANK_ID"] = "MB"
+os.environ["VIETQR_ACCOUNT_NO"] = "0123456789"
+os.environ["VIETQR_ACCOUNT_NAME"] = "TEST ACCOUNT"
 
 from main import app, socketio
 
@@ -22,13 +28,12 @@ def client():
 
 @pytest.fixture
 def auth_token():
-    secret = os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY") or "test-secret-key"
     payload = {
         "user_id": 1,
         "role": "user",
         "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1),
     }
-    return jwt.encode(payload, secret, algorithm="HS256")
+    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm="HS256")
 
 @pytest.fixture
 def socket_client(auth_token):

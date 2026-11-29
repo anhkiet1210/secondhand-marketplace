@@ -62,6 +62,7 @@ CREATE TABLE ORDERS (
     shipping_name VARCHAR(100) NOT NULL,
     shipping_phone VARCHAR(20) NOT NULL,
     shipping_address TEXT NOT NULL,
+    note TEXT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (buyer_id) REFERENCES USERS(id),
     FOREIGN KEY (seller_id) REFERENCES USERS(id)
@@ -70,9 +71,10 @@ CREATE TABLE ORDERS (
 CREATE TABLE ORDER_ITEMS (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     order_id BIGINT NOT NULL,
-    product_id BIGINT UNIQUE NOT NULL,
+    product_id BIGINT NOT NULL,
     title_snapshot VARCHAR(255) NOT NULL,
     price_snapshot DECIMAL(15, 2) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES ORDERS(id) ON DELETE CASCADE,
-    FOREIGN KEY (product_id) REFERENCES PRODUCTS(id)
+    FOREIGN KEY (product_id) REFERENCES PRODUCTS(id),
+    INDEX idx_order_items_product (product_id)
 );

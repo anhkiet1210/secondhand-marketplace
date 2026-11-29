@@ -1,17 +1,18 @@
-import os
+"""Xác thực JWT dùng chung cho các route REST (decorator `token_required`)."""
+
 from functools import wraps
 import jwt
 from flask import jsonify, request
 from app.config import get_jwt_secret
 
-def get_jwt_secret() -> str:
-    secret = os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY")
-    if not secret:
-        raise RuntimeError("Thiếu cấu hình JWT_SECRET hoặc JWT_SECRET_KEY")
-    return secret
 
 def decode_token(token: str) -> dict:
-    return jwt.decode(token, get_jwt_secret(), algorithms=["HS256"])
+    """Giải mã JWT. Ném RuntimeError nếu thiếu cấu hình secret, jwt.InvalidTokenError nếu token lỗi."""
+    secret = get_jwt_secret()
+    if not secret:
+        raise RuntimeError("Thiếu cấu hình JWT_SECRET hoặc JWT_SECRET_KEY")
+    return jwt.decode(token, secret, algorithms=["HS256"])
+
 
 def token_required(f):
     @wraps(f)

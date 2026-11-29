@@ -22,7 +22,7 @@ secondhand-marketplace/
 ├── docs/                              <-- SRS, quy trình Git, hướng dẫn triển khai
 ├── database/
 │   ├── secondhand_marketplace_db.sql  <-- Tạo 7 bảng cơ sở (có lệnh DROP TABLE, chỉ chạy lần đầu)
-│   ├── migrate_tv6.py                 <-- Bổ sung bảng MESSAGES, PAYMENTS, cột public_id và index
+│   ├── migrate_tv6.py                 <-- Bổ sung bảng MESSAGES, PAYMENTS, cột public_id, ORDERS.note, bỏ UNIQUE của ORDER_ITEMS.product_id và index
 │   ├── seed_sample_products.py        <-- Nạp sản phẩm mẫu
 │   └── backup_db.py                   <-- Sao lưu cơ sở dữ liệu
 └── code/
@@ -113,7 +113,7 @@ CLOUDINARY_API_SECRET=api_secret_cua_nhom
    ```bash
    pip install -r requirements.txt
    ```
-5. Chạy migration để tạo thêm bảng `MESSAGES`, `PAYMENTS`, cột `public_id` và các index (**bắt buộc**, nếu bỏ qua thì chat, thanh toán và đăng bán sản phẩm sẽ lỗi). Cần đã điền `.env` ở Bước 2; lệnh an toàn khi chạy nhiều lần:
+5. Chạy migration để tạo thêm bảng `MESSAGES`, `PAYMENTS`, cột `PRODUCT_IMAGES.public_id`, cột `ORDERS.note` (ghi chú đơn hàng), bỏ ràng buộc `UNIQUE` của `ORDER_ITEMS.product_id` (nếu không, sản phẩm đã từng bị hủy đơn sẽ không thể đặt mua lại) và các index (**bắt buộc**, nếu bỏ qua thì chat, thanh toán, đặt hàng và đăng bán sản phẩm có thể lỗi). **Ai đã có database từ trước cũng cần chạy lại lệnh này** để nhận các thay đổi mới. Cần đã điền `.env` ở Bước 2; lệnh an toàn khi chạy nhiều lần:
    ```bash
    python ../../database/migrate_tv6.py
    ```
