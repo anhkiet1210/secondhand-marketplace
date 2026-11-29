@@ -4,21 +4,24 @@ import os
 import jwt
 import pytest
 
-# Các biến môi trường dành riêng cho test. PHẢI đặt TRƯỚC khi import main, vì main gọi load_dotenv()
-# (không ghi đè biến đã có) nên giá trị ở đây luôn thắng .env của từng máy, giúp test chạy
-# giống nhau dù có hay không có file .env.
-# - Không dùng gevent trong test (monkey.patch_all sẽ vá cả pytest/requests).
-os.environ["SOCKETIO_ASYNC_MODE"] = "threading"
-os.environ.setdefault("JWT_SECRET", "test-jwt-secret-key-at-least-32-bytes-long")
-os.environ.setdefault("PAYMENT_WEBHOOK_SECRET", "test-webhook-secret-key-at-least-32-bytes")
+os.environ.setdefault("SOCKETIO_ASYNC_MODE", "threading")
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-key-123456")
+os.environ.setdefault("PAYMENT_WEBHOOK_SECRET", "test-webhook-secret-key")
 os.environ.setdefault("ALLOW_PAYMENT_SIMULATION", "true")
-# Tài khoản nhận tiền VietQR là bắt buộc: thiếu thì /api/payment/create-qr trả về lỗi 500
-os.environ["VIETQR_BANK_ID"] = "MB"
-os.environ["VIETQR_ACCOUNT_NO"] = "0123456789"
-os.environ["VIETQR_ACCOUNT_NAME"] = "TEST ACCOUNT"
+os.environ.setdefault("VIETQR_BANK_ID", "MB")
+os.environ.setdefault("VIETQR_ACCOUNT_NO", "0123456789")
+os.environ.setdefault("VIETQR_ACCOUNT_NAME", "TEST ACCOUNT")
 
 from main import app, socketio
 
+@pytest.fixture(autouse=True)
+def mock_payment_and_auth_env(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret-key-123456")
+    monkeypatch.setenv("PAYMENT_WEBHOOK_SECRET", "test-webhook-secret-key")
+    monkeypatch.setenv("VIETQR_BANK_ID", "MB")
+    monkeypatch.setenv("VIETQR_ACCOUNT_NO", "0123456789")
+    monkeypatch.setenv("VIETQR_ACCOUNT_NAME", "TEST ACCOUNT")
+    monkeypatch.setenv("ALLOW_PAYMENT_SIMULATION", "true")
 
 @pytest.fixture
 def client():
