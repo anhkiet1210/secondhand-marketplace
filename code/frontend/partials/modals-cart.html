@@ -1,0 +1,106 @@
+<!-- Cart & Checkout Modal -->
+<div class="modal fade" id="cartModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-cart3 me-2"></i>Giỏ hàng của bạn
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div id="cart-items-list" class="d-flex flex-column gap-2 mb-3"></div>
+
+        <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+          <span class="fw-medium">Tổng thanh toán:</span>
+          <span class="fs-5 fw-bold text-primary" id="cart-total">0₫</span>
+        </div>
+
+        <form id="checkout-form" class="border-top pt-3">
+          <h6 class="fw-bold mb-2">Thông tin nhận hàng</h6>
+          <div class="mb-2">
+            <label for="checkout-shipping-name" class="form-label small fw-medium">Họ tên người nhận</label>
+            <input type="text" class="form-control rm-input" id="checkout-shipping-name" required placeholder="Nguyễn Văn A" />
+          </div>
+          <div class="mb-2">
+            <label for="checkout-shipping-phone" class="form-label small fw-medium">Số điện thoại</label>
+            <input type="tel" class="form-control rm-input" id="checkout-shipping-phone" required placeholder="0901234567" />
+          </div>
+          <div class="mb-2">
+            <label for="checkout-address" class="form-label small fw-medium">Địa chỉ giao hàng</label>
+            <input type="text" class="form-control rm-input" id="checkout-address" required placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" />
+          </div>
+          <div class="mb-3">
+            <label for="checkout-note" class="form-label small fw-medium">Ghi chú (tùy chọn)</label>
+            <input type="text" class="form-control rm-input" id="checkout-note" placeholder="Giao giờ hành chính..." />
+          </div>
+          <button type="submit" class="btn rm-btn-primary w-100" id="btn-checkout-submit">
+            Đặt hàng &amp; Thanh toán VietQR
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VietQR Payment Modal -->
+<div class="modal fade" id="vietqrModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">
+          Thanh toán VietQR <span class="text-primary" id="vietqr-order-code"></span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body text-center">
+        <div id="vietqr-status-box"
+          class="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-center gap-2 mb-3">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
+          <span id="vietqr-status-text">Đang chờ xác nhận chuyển khoản...</span>
+        </div>
+
+        <div class="mb-3">
+          <img id="vietqr-img" src="" alt="Mã VietQR thanh toán"
+            class="img-fluid rounded border p-2 bg-white" style="max-height: 250px;" />
+        </div>
+
+        <div class="text-start bg-light rounded p-3 small">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Ngân hàng:</span>
+            <strong id="vietqr-bank"></strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Số tài khoản:</span>
+            <strong id="vietqr-account"></strong>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Số tiền:</span>
+            <strong class="text-primary" id="vietqr-amount"></strong>
+          </div>
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <span class="text-muted flex-shrink-0">Nội dung CK:</span>
+            <div class="d-flex align-items-center gap-1 min-w-0">
+              <strong class="text-danger text-truncate" id="vietqr-content"></strong>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                id="btn-copy-vietqr-content" title="Sao chép nội dung">
+                <i class="bi bi-clipboard"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="vietqr-split-note" class="small text-muted mt-2 d-none"></div>
+      </div>
+      <div class="modal-footer flex-wrap gap-2">
+        <button type="button" class="btn rm-btn-outline btn-sm" data-bs-dismiss="modal">Để sau</button>
+        <button type="button" class="btn btn-outline-success btn-sm d-none" id="btn-simulate-payment">
+          <i class="bi bi-lightning-charge me-1"></i>Giả lập đã CK (Sandbox)
+        </button>
+        <button type="button" class="btn rm-btn-primary btn-sm" id="btn-check-payment-now">
+          <i class="bi bi-arrow-clockwise me-1"></i>Kiểm tra giao dịch
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

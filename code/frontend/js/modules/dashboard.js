@@ -6,6 +6,18 @@ import { apiRequest } from '../services/api.js';
 import { openEditProductModal, deleteProduct } from './productModal.js';
 import { openVietQRModal } from './cart.js';
 
+const ORDER_STATUS_LABELS = {
+  pending: { text: 'Chờ thanh toán / xác nhận', cls: 'text-warning' },
+  confirmed: { text: 'Đã xác nhận (Đã thanh toán)', cls: 'text-primary' },
+  completed: { text: 'Hoàn thành', cls: 'text-success' },
+  cancelled: { text: 'Đã hủy', cls: 'text-danger' }
+};
+
+function renderOrderStatusText(status) {
+  const item = ORDER_STATUS_LABELS[status] || { text: status || 'pending', cls: 'text-muted' };
+  return `<span class="fw-semibold ${item.cls}">${escapeHtml(item.text)}</span>`;
+}
+
 export async function loadMyProducts() {
   const container = document.getElementById('dashboard-products-list');
   if (!container || !state.user) return;

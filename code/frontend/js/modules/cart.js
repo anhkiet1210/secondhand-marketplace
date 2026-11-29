@@ -179,6 +179,62 @@ export function renderCartModal() {
   });
 }
 
+let paymentPollTimer = null;
+let activePaymentOrderId = null;
+
+function stopPaymentPolling() {
+  if (paymentPollTimer) {
+    clearInterval(paymentPollTimer);
+    paymentPollTimer = null;
+  }
+}
+
+function setVietQRStatusUI(stateType, text) {
+  const box = document.getElementById('vietqr-status-box');
+  if (!box) return;
+
+  if (stateType === 'paid') {
+    box.className =
+      'alert alert-success py-2 px-3 small d-flex align-items-center justify-content-center gap-2 mb-3';
+    box.innerHTML = `<i class="bi bi-check-circle-fill"></i><span id="vietqr-status-text">${escapeHtml(text)}</span>`;
+  } else {
+    box.className =
+      'alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-center gap-2 mb-3';
+    box.innerHTML = `<div class="spinner-border spinner-border-sm" role="status"></div><span id="vietqr-status-text">${escapeHtml(text)}</span>`;
+  }
+}
+
+async function onPaymentConfirmed(orderId) {
+  stopPaymentPolling();
+  setVietQRStatusUI('paid', 'Thanh toán thành công! Đơn hàng đã được xác nhận.');
+  showToast(`Đơn hàng #RM${orderId} đã thanh toán thành công!`, 'success');
+
+  if (state.currentView === 'dashboard') {
+    const { loadBuyOrders } = await import('./dashboard.js');
+    await loadBuyOrders();
+  }
+
+  setTimeout(() => hideModal('vietqrModal'), 1400);
+}
+
+async function checkPaymentStatusOnce(orderId, silent = true) {
+  if (!orderId || !state.token) return false;
+  try {
+    const res = await apiRequest(`/payment/status/${orderId}`);
+    const info = res?.data || res;
+    if (info?.status === 'completed' || info?.order_status === 'confirmed') {
+      await onPaymentConfirmed(orderId);
+      return true;
+    }
+    if (!silent) {
+      showToast('Chưa ghi nhận chuyển khoản. Vui lòng thử lại sau vài giây.', 'info');
+    }
+  } catch (err) {
+    if (!silent) showToast(err.message, 'danger');
+  }
+  return false;
+}
+
 export async function handleCheckout(e) {
   e.preventDefault();
   if (!state.token || !state.user) {
@@ -197,8 +253,6 @@ export async function handleCheckout(e) {
     showToast('Vui lòng nhập đầy đủ tên người nhận, số điện thoại và địa chỉ giao hàng.', 'warning');
     return;
   }
-
-  const fallbackTotal = getCartTotal();
 
   setSubmitButtonLoading(e.target, true, 'Đang tạo đơn hàng...');
   try {
@@ -220,24 +274,14 @@ export async function handleCheckout(e) {
           ? [res]
           : [];
 
-    const orderIds = createdOrders
-      .map((o) => o.order_id ?? o.id)
-      .filter((id) => id !== undefined && id !== null);
-
-    const totalAmount =
-      Number(res?.total_amount ?? res?.total) ||
-      createdOrders.reduce((sum, o) => sum + (Number(o.total_amount ?? o.total ?? o.amount) || 0), 0) ||
-      fallbackTotal;
-
     e.target.reset();
     hideModal('cartModal');
     await loadCart();
-    showToast('Đặt hàng thành công!', 'success');
+    showToast(res?.message || 'Đặt hàng thành công!', 'success');
 
-    openVietQRModal({
-      orderCode: orderIds.length > 0 ? `RM${orderIds.join('-')}` : `RM${Date.now()}`,
-      total_amount: totalAmount
-    });
+    if (createdOrders.length > 0) {
+      await openVietQRModal(createdOrders[0], createdOrders.length);
+    }
   } catch (err) {
     showToast(err.message, 'danger');
   } finally {
@@ -245,20 +289,118 @@ export async function handleCheckout(e) {
   }
 }
 
-export function openVietQRModal(order = {}) {
-  const rawId = order.order_id ?? order.id;
-  const orderCode = order.orderCode || (rawId ? `RM${rawId}` : `RM${Date.now()}`);
-  const amount = Number(order.total_amount ?? order.total ?? 0);
-  const content = `THANHTOAN ${orderCode}`;
+export async function openVietQRModal(order = {}, totalSplitOrders = 1) {
+  stopPaymentPolling();
 
-  const qrUrl = `https://img.vietqr.io/image/${VIETQR_CONFIG.bankId}-${VIETQR_CONFIG.accountNo}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(VIETQR_CONFIG.accountName)}`;
+  const orderId = order.order_id ?? order.id;
+  activePaymentOrderId = orderId;
 
-  document.getElementById('vietqr-order-code').textContent = `#${orderCode}`;
+  let orderLabel = orderId ? `RM${orderId}` : `RM${Date.now()}`;
+  let amount = Number(order.total_amount ?? order.total ?? 0);
+  let content = `THANHTOAN ${orderLabel}`;
+  let bankName = VIETQR_CONFIG.bankName;
+  let accountNo = VIETQR_CONFIG.accountNo;
+  let qrUrl = `https://img.vietqr.io/image/${VIETQR_CONFIG.bankId}-${accountNo}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(VIETQR_CONFIG.accountName)}`;
+  let showSimulateBtn = false;
+
+  if (orderId && state.token) {
+    try {
+      const res = await apiRequest('/payment/create-qr', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: orderId })
+      });
+
+      if (res?.already_paid) {
+        showToast('Đơn hàng này đã được thanh toán!', 'info');
+        return;
+      }
+
+      const qrData = res?.data;
+      if (qrData) {
+        amount = Number(qrData.amount ?? amount);
+        content = qrData.payment_content || content;
+        bankName = qrData.bank_id || bankName;
+        accountNo = qrData.account_no || accountNo;
+        qrUrl = qrData.qr_url || qrUrl;
+      }
+      showSimulateBtn = Boolean(res?.simulation_enabled);
+    } catch (err) {
+      showToast(err.message, 'warning');
+    }
+  }
+
+  document.getElementById('vietqr-order-code').textContent = `#${orderLabel}`;
   document.getElementById('vietqr-img').src = qrUrl;
-  document.getElementById('vietqr-bank').textContent = VIETQR_CONFIG.bankName;
-  document.getElementById('vietqr-account').textContent = VIETQR_CONFIG.accountNo;
+  document.getElementById('vietqr-bank').textContent = bankName;
+  document.getElementById('vietqr-account').textContent = accountNo;
   document.getElementById('vietqr-amount').textContent = formatPrice(amount);
   document.getElementById('vietqr-content').textContent = content;
 
+  const simBtn = document.getElementById('btn-simulate-payment');
+  if (simBtn) {
+    simBtn.classList.toggle('d-none', !showSimulateBtn || !orderId);
+  }
+
+  const splitNoteEl = document.getElementById('vietqr-split-note');
+  if (splitNoteEl) {
+    if (totalSplitOrders > 1) {
+      splitNoteEl.textContent = `Giỏ hàng được tách thành ${totalSplitOrders} đơn theo từng người bán. Các đơn còn lại có thể thanh toán tiếp trong Quản lý tài khoản → Đơn mua.`;
+      splitNoteEl.classList.remove('d-none');
+    } else {
+      splitNoteEl.classList.add('d-none');
+    }
+  }
+
+  setVietQRStatusUI('pending', 'Đang chờ xác nhận chuyển khoản...');
   showModal('vietqrModal');
+
+  if (orderId) {
+    paymentPollTimer = setInterval(() => {
+      const isOpen = document.getElementById('vietqrModal')?.classList.contains('show');
+      if (!isOpen) {
+        stopPaymentPolling();
+        return;
+      }
+      checkPaymentStatusOnce(orderId, true);
+    }, 3500);
+  }
 }
+
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('#btn-check-payment-now') && activePaymentOrderId) {
+    await checkPaymentStatusOnce(activePaymentOrderId, false);
+    return;
+  }
+
+  if (e.target.closest('#btn-copy-vietqr-content')) {
+    const text = document.getElementById('vietqr-content')?.textContent || '';
+    if (text && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      showToast('Đã sao chép nội dung chuyển khoản.', 'success');
+    }
+    return;
+  }
+
+  const simBtn = e.target.closest('#btn-simulate-payment');
+  if (simBtn && activePaymentOrderId) {
+    simBtn.disabled = true;
+    try {
+      await apiRequest('/payment/simulate-success', {
+        method: 'POST',
+        body: JSON.stringify({ order_id: activePaymentOrderId })
+      });
+      await onPaymentConfirmed(activePaymentOrderId);
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      simBtn.disabled = false;
+    }
+  }
+});
+
+document.addEventListener('hidden.bs.modal', (e) => {
+  if (e.target.id === 'vietqrModal') {
+    stopPaymentPolling();
+    activePaymentOrderId = null;
+  }
+});
