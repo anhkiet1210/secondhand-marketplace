@@ -1,6 +1,12 @@
-import { PLACEHOLDER_IMG } from '../config.js';
+import { API_BASE, PLACEHOLDER_IMG } from '../config.js';
 import { state } from '../state.js';
-import { showModal, hideModal, setSubmitButtonLoading, showToast } from '../utils/dom.js';
+import {
+  escapeHtml,
+  showModal,
+  hideModal,
+  setSubmitButtonLoading,
+  showToast
+} from '../utils/dom.js';
 import {
   formatPrice,
   normalizeConditionKey,
@@ -15,7 +21,13 @@ import { openChatModal } from './chat.js';
 import { loadProducts } from './catalog.js';
 import { loadMyProducts } from './dashboard.js';
 
+const MAX_IMAGES = 3;
 const VALID_CONDITIONS = new Set(['like_new', 'good', 'fair', 'poor']);
+
+// Mỗi phần tử có dạng { url: string, public_id: string | null }
+const selectedImagesMap = { post: [], edit: [] };
+let activeDetailRequestId = 0;
+let activeEditRequestId = 0;
 
 function sanitizeConditionStatus(value, fallback = 'good') {
   const normalized = normalizeConditionKey(value);
@@ -23,26 +35,50 @@ function sanitizeConditionStatus(value, fallback = 'good') {
   return VALID_CONDITIONS.has(normalized) ? normalized : fallback;
 }
 
-function extractProductImages(product = {}) {
-  const fromArray = Array.isArray(product.images)
-    ? product.images
-        .map((img) => (typeof img === 'string' ? img : img?.image_url || img?.url))
-        .filter(Boolean)
-    : [];
+function normalizeImageEntries(rawImages) {
+  if (!Array.isArray(rawImages)) return [];
+  return rawImages
+    .map((img) => {
+      if (typeof img === 'string') {
+        const url = img.trim();
+        return url ? { url, public_id: null } : null;
+      }
+      if (img && typeof img === 'object') {
+        const url = (img.url || img.image_url || '').trim();
+        return url ? { url, public_id: img.public_id || null } : null;
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
 
-  if (fromArray.length > 0) return fromArray;
+function extractProductImages(product = {}) {
+  const entries = normalizeImageEntries(product.images);
+  if (entries.length > 0) return entries.map((item) => item.url);
 
   const single = product.thumbnail || product.image_url || product.image;
   return single ? [single] : [];
 }
 
-function parseImageUrls(rawValue = '') {
-  const urls = String(rawValue)
+function splitUrlText(rawValue = '') {
+  return String(rawValue)
     .split(/[\n,]+/)
     .map((url) => url.trim())
     .filter(Boolean);
+}
 
-  return urls.length > 0 ? urls : [PLACEHOLDER_IMG];
+function getFinalImages(prefix) {
+  const list = selectedImagesMap[prefix] || [];
+  if (list.length > 0) {
+    return list.slice(0, MAX_IMAGES).map((item) => ({
+      url: item.url,
+      public_id: item.public_id || null
+    }));
+  }
+
+  const hiddenVal = document.getElementById(`${prefix}-image`)?.value || '';
+  const parsed = splitUrlText(hiddenVal).slice(0, MAX_IMAGES);
+  return parsed.length > 0 ? parsed : [PLACEHOLDER_IMG];
 }
 
 function getSellerName(product = {}) {
@@ -54,23 +90,307 @@ function getSellerName(product = {}) {
   );
 }
 
-let activeDetailRequestId = 0;
+function compressImageFile(file, maxDimension = 480, quality = 0.65) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc tệp hình ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp hình ảnh không hợp lệ.'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadOrEncodeFiles(files) {
+  const token =
+    state.token ||
+    localStorage.getItem('token') ||
+    localStorage.getItem('rm_token') ||
+    '';
+
+  if (token) {
+    try {
+      const formData = new FormData();
+      files.forEach((f) => formData.append('images', f));
+
+      const res = await fetch(`${API_BASE}/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.images) && data.images.length > 0) {
+          return normalizeImageEntries(data.images);
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi mạng/Cloudinary để chuyển sang nén Base64 dự phòng
+    }
+  }
+
+  const results = await Promise.allSettled(files.map((f) => compressImageFile(f)));
+  return results
+    .filter((r) => r.status === 'fulfilled')
+    .map((r) => ({ url: r.value, public_id: null }));
+}
+
+function switchImagePickerMode(prefix, mode) {
+  ['file', 'preset', 'url'].forEach((item) => {
+    const groupEl = document.getElementById(`${prefix}-image-${item}-group`);
+    if (groupEl) {
+      groupEl.classList.toggle('d-none', item !== mode);
+    }
+  });
+}
+
+function syncImagePickerUI(prefix) {
+  const images = selectedImagesMap[prefix] || [];
+  const hiddenInput = document.getElementById(`${prefix}-image`);
+  const previewEl = document.getElementById(`${prefix}-image-preview`);
+
+  if (hiddenInput) {
+    hiddenInput.value = images.map((item) => item.url).join(', ');
+  }
+  if (!previewEl) return;
+
+  if (images.length === 0) {
+    previewEl.innerHTML = '';
+    return;
+  }
+
+  const countNote = `<div class="w-100 small text-muted">Đã chọn <strong>${images.length}/${MAX_IMAGES}</strong> ảnh (ảnh đầu tiên là ảnh bìa):</div>`;
+  const thumbsHtml = images
+    .map(
+      (item, idx) => `
+      <div class="position-relative d-inline-block">
+        <img src="${escapeHtml(item.url)}" alt="Ảnh ${idx + 1}" width="64" height="64"
+          class="rounded border object-fit-cover ${idx === 0 ? 'border-primary border-2' : ''}"
+          onerror="this.src='${PLACEHOLDER_IMG}'" />
+        <button type="button"
+          class="btn btn-danger btn-sm position-absolute top-0 end-0 translate-middle badge rounded-pill"
+          data-remove-preview-prefix="${prefix}"
+          data-remove-preview-idx="${idx}"
+          aria-label="Xóa ảnh">×</button>
+      </div>
+    `
+    )
+    .join('');
+
+  previewEl.innerHTML = countNote + thumbsHtml;
+}
+
+function resetImagePicker(prefix, defaultMode = 'file', initialImages = []) {
+  selectedImagesMap[prefix] = normalizeImageEntries(initialImages).slice(0, MAX_IMAGES);
+
+  const modeSelect = document.getElementById(`${prefix}-image-mode`);
+  const fileInput = document.getElementById(`${prefix}-image-file`);
+  const presetSelect = document.getElementById(`${prefix}-image-preset`);
+  const urlInput = document.getElementById(`${prefix}-image-url-input`);
+
+  if (modeSelect) modeSelect.value = defaultMode;
+  if (fileInput) fileInput.value = '';
+  if (presetSelect) presetSelect.value = '';
+  if (urlInput) {
+    urlInput.value = selectedImagesMap[prefix]
+      .filter((item) => !item.url.startsWith('data:'))
+      .map((item) => item.url)
+      .join(', ');
+  }
+
+  switchImagePickerMode(prefix, defaultMode);
+  syncImagePickerUI(prefix);
+}
+
+// Lắng nghe tương tác bộ chọn ảnh (cộng dồn tối đa 3 ảnh)
+document.addEventListener('change', async (e) => {
+  const target = e.target;
+
+  if (target.id === 'post-image-mode' || target.id === 'edit-image-mode') {
+    const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    switchImagePickerMode(prefix, target.value);
+    return;
+  }
+
+  if (target.id === 'post-image-file' || target.id === 'edit-image-file') {
+    const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    const files = Array.from(target.files || []);
+    target.value = '';
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_IMAGES - selectedImagesMap[prefix].length;
+    if (remainingSlots <= 0) {
+      showToast(`Mỗi sản phẩm chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`, 'warning');
+      return;
+    }
+
+    const acceptedFiles = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      showToast(`Chỉ thêm được ${remainingSlots} ảnh nữa (tối đa ${MAX_IMAGES} ảnh).`, 'warning');
+    }
+
+    try {
+      const uploadedEntries = await uploadOrEncodeFiles(acceptedFiles);
+      if (uploadedEntries.length > 0) {
+        selectedImagesMap[prefix] = [
+          ...selectedImagesMap[prefix],
+          ...uploadedEntries
+        ].slice(0, MAX_IMAGES);
+        syncImagePickerUI(prefix);
+      } else {
+        showToast('Không thể xử lý tệp hình ảnh đã chọn.', 'danger');
+      }
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+    return;
+  }
+
+  if (target.id === 'post-image-preset' || target.id === 'edit-image-preset') {
+    const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    const url = target.value;
+    target.value = '';
+    if (!url) return;
+
+    if (selectedImagesMap[prefix].some((item) => item.url === url)) return;
+    if (selectedImagesMap[prefix].length >= MAX_IMAGES) {
+      showToast(`Mỗi sản phẩm chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`, 'warning');
+      return;
+    }
+
+    selectedImagesMap[prefix] = [...selectedImagesMap[prefix], { url, public_id: null }];
+    syncImagePickerUI(prefix);
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const target = e.target;
+  if (target.id === 'post-image-url-input' || target.id === 'edit-image-url-input') {
+    const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    const existingByUrl = new Map(
+      selectedImagesMap[prefix].map((item) => [item.url, item.public_id])
+    );
+    const localBase64 = selectedImagesMap[prefix].filter((item) =>
+      item.url.startsWith('data:')
+    );
+    const typedEntries = splitUrlText(target.value).map((url) => ({
+      url,
+      public_id: existingByUrl.get(url) || null
+    }));
+
+    const combined = [...localBase64, ...typedEntries];
+    if (combined.length > MAX_IMAGES) {
+      showToast(`Mỗi sản phẩm chỉ lưu tối đa ${MAX_IMAGES} ảnh đầu tiên.`, 'warning');
+    }
+    selectedImagesMap[prefix] = combined.slice(0, MAX_IMAGES);
+    syncImagePickerUI(prefix);
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const removeBtn = e.target.closest('[data-remove-preview-prefix]');
+  if (!removeBtn) return;
+
+  const prefix = removeBtn.dataset.removePreviewPrefix;
+  const idx = Number(removeBtn.dataset.removePreviewIdx);
+  const removed = selectedImagesMap[prefix].splice(idx, 1)[0];
+
+  const urlInput = document.getElementById(`${prefix}-image-url-input`);
+  if (urlInput && removed && !removed.url.startsWith('data:')) {
+    urlInput.value = selectedImagesMap[prefix]
+      .filter((item) => !item.url.startsWith('data:'))
+      .map((item) => item.url)
+      .join(', ');
+  }
+
+  syncImagePickerUI(prefix);
+});
+
+function renderDetailGallery(images, title = '') {
+  const imgEl = document.getElementById('detail-image');
+  const thumbsEl = document.getElementById('detail-thumbs');
+  const counterEl = document.getElementById('detail-img-counter');
+  if (!imgEl) return;
+
+  const list = images.length > 0 ? images : [PLACEHOLDER_IMG];
+  imgEl.src = list[0];
+  imgEl.onerror = () => {
+    imgEl.src = PLACEHOLDER_IMG;
+  };
+
+  if (counterEl) {
+    if (list.length > 1) {
+      counterEl.textContent = `1 / ${list.length}`;
+      counterEl.classList.remove('d-none');
+    } else {
+      counterEl.classList.add('d-none');
+    }
+  }
+
+  if (!thumbsEl) return;
+  if (list.length <= 1) {
+    thumbsEl.innerHTML = '';
+    return;
+  }
+
+  thumbsEl.innerHTML = list
+    .map(
+      (url, idx) => `
+      <img src="${escapeHtml(url)}" alt="${escapeHtml(title)} (${idx + 1})" width="64" height="64"
+        class="rounded border object-fit-cover ${idx === 0 ? 'border-primary border-2' : 'opacity-75'}"
+        style="cursor: pointer;"
+        data-thumb-idx="${idx}"
+        data-thumb-url="${escapeHtml(url)}"
+        onerror="this.src='${PLACEHOLDER_IMG}'" />
+    `
+    )
+    .join('');
+
+  thumbsEl.querySelectorAll('[data-thumb-url]').forEach((thumb) => {
+    thumb.addEventListener('click', () => {
+      imgEl.src = thumb.dataset.thumbUrl;
+      if (counterEl) {
+        counterEl.textContent = `${Number(thumb.dataset.thumbIdx) + 1} / ${list.length}`;
+      }
+      thumbsEl.querySelectorAll('img').forEach((t) => {
+        t.classList.remove('border-primary', 'border-2');
+        t.classList.add('opacity-75');
+      });
+      thumb.classList.remove('opacity-75');
+      thumb.classList.add('border-primary', 'border-2');
+    });
+  });
+}
 
 export async function openProductDetail(product) {
   const requestId = ++activeDetailRequestId;
 
   const renderDetail = (item, isLoadingDesc = false) => {
-    const imgEl = document.getElementById('detail-image');
     const images = extractProductImages(item);
     const sellerName = getSellerName(item);
 
-    if (imgEl) {
-      imgEl.src = images[0] || PLACEHOLDER_IMG;
-      imgEl.onerror = () => {
-        imgEl.src = PLACEHOLDER_IMG;
-      };
-    }
-
+    renderDetailGallery(images, item.title || '');
     document.getElementById('detail-title').textContent = item.title || '';
     document.getElementById('detail-price').textContent = formatPrice(item.price);
     document.getElementById('detail-category').textContent = getProductCategoryLabel(item);
@@ -126,6 +446,8 @@ export function openPostProductModal() {
     openAuthModal('login');
     return;
   }
+  document.getElementById('post-product-form')?.reset();
+  resetImagePicker('post', 'file', []);
   showModal('postProductModal');
 }
 
@@ -148,7 +470,7 @@ export async function handlePostProduct(e) {
       'like_new'
     ),
     price: Number(document.getElementById('post-price')?.value),
-    images: parseImageUrls(document.getElementById('post-image')?.value),
+    images: getFinalImages('post'),
     description: document.getElementById('post-description')?.value.trim()
   };
 
@@ -159,13 +481,14 @@ export async function handlePostProduct(e) {
 
   setSubmitButtonLoading(e.target, true, 'Đang đăng bán...');
   try {
-    await apiRequest('/products', {
+    const res = await apiRequest('/products', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
     e.target.reset();
+    resetImagePicker('post', 'file', []);
     hideModal('postProductModal');
-    showToast('Đăng bán sản phẩm thành công!', 'success');
+    showToast(res?.message || 'Đăng bán sản phẩm thành công!', 'success');
     await loadProducts();
     if (state.currentView === 'dashboard') {
       await loadMyProducts();
@@ -177,26 +500,46 @@ export async function handlePostProduct(e) {
   }
 }
 
-export function openEditProductModal(product) {
-  const images = extractProductImages(product);
+export async function openEditProductModal(product) {
+  const requestId = ++activeEditRequestId;
 
-  document.getElementById('edit-id').value = product.id;
-  document.getElementById('edit-title').value = product.title || '';
-  document.getElementById('edit-price').value = product.price ?? '';
-  document.getElementById('edit-image').value = images.join(', ');
-  document.getElementById('edit-description').value = product.description || '';
-  document.getElementById('edit-condition').value = sanitizeConditionStatus(
-    product.condition_status || product.condition,
-    'good'
-  );
+  const populateEditForm = (item) => {
+    const initialEntries =
+      Array.isArray(item.images) && item.images.length > 0
+        ? normalizeImageEntries(item.images)
+        : normalizeImageEntries(extractProductImages(item));
 
-  const catObj = getCategoryByValue(product.category_id ?? product.category);
-  const editCatSelect = document.getElementById('edit-category');
-  if (editCatSelect && catObj) {
-    editCatSelect.value = String(catObj.id);
-  }
+    document.getElementById('edit-id').value = item.id;
+    document.getElementById('edit-title').value = item.title || '';
+    document.getElementById('edit-price').value = item.price ?? '';
+    document.getElementById('edit-description').value = item.description || '';
+    document.getElementById('edit-condition').value = sanitizeConditionStatus(
+      item.condition_status || item.condition,
+      'good'
+    );
 
+    resetImagePicker('edit', 'url', initialEntries);
+
+    const catObj = getCategoryByValue(item.category_id ?? item.category ?? item.category_name);
+    const editCatSelect = document.getElementById('edit-category');
+    if (editCatSelect && catObj) {
+      editCatSelect.value = String(catObj.id);
+    }
+  };
+
+  populateEditForm(product);
   showModal('editProductModal');
+
+  if (!product?.id) return;
+  try {
+    const data = await apiRequest(`/seller/products/${product.id}`);
+    if (requestId !== activeEditRequestId) return;
+    if (data?.product) {
+      populateEditForm({ ...product, ...data.product });
+    }
+  } catch {
+    // Giữ nguyên dữ liệu ban đầu nếu không tải thêm được chi tiết
+  }
 }
 
 export async function handleEditProduct(e) {
@@ -214,7 +557,7 @@ export async function handleEditProduct(e) {
       'good'
     ),
     price: Number(document.getElementById('edit-price')?.value),
-    images: parseImageUrls(document.getElementById('edit-image')?.value),
+    images: getFinalImages('edit'),
     description: document.getElementById('edit-description')?.value.trim()
   };
 
@@ -225,12 +568,12 @@ export async function handleEditProduct(e) {
 
   setSubmitButtonLoading(e.target, true, 'Đang lưu...');
   try {
-    await apiRequest(`/products/${id}`, {
+    const res = await apiRequest(`/products/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload)
     });
     hideModal('editProductModal');
-    showToast('Cập nhật sản phẩm thành công!', 'success');
+    showToast(res?.message || 'Cập nhật sản phẩm thành công!', 'success');
     await Promise.all([loadProducts(), loadMyProducts()]);
   } catch (err) {
     showToast(err.message, 'danger');

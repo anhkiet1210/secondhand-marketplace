@@ -41,6 +41,8 @@ def token_required(f):
 
         token = auth_header.split(" ")[1]
         jwt_secret = get_jwt_secret()
+        if not jwt_secret:
+            return jsonify({"message": "Thiếu cấu hình JWT_SECRET trên máy chủ!"}), 500
 
         try:
             # Giải mã token bằng JWT_SECRET
@@ -269,10 +271,11 @@ def create_product(current_user):
             if not cursor.fetchone():
                 return jsonify({"message": "Danh mục sản phẩm không tồn tại!"}), 404
 
-            # Thêm bản ghi vào bảng PRODUCTS
+            # Thêm bản ghi vào bảng PRODUCTS (tùy chọn tự duyệt trong demo/test)
+            default_status = 'active' if os.getenv('AUTO_APPROVE_PRODUCTS', 'true').lower() == 'true' else 'pending'
             sql_product = """
-                INSERT INTO PRODUCTS (seller_id, category_id, title, description, price, condition_status)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                INSERT INTO PRODUCTS (seller_id, category_id, title, description, price, condition_status, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
             """
             cursor.execute(sql_product, (
                 current_user['user_id'],
@@ -280,7 +283,8 @@ def create_product(current_user):
                 title,
                 description,
                 price_val,
-                condition_status
+                condition_status,
+                default_status
             ))
 
             # Lấy ID của sản phẩm vừa được tạo
@@ -1433,4 +1437,5 @@ def delete_product(current_user, product_id):
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
-    socketio.run(app, host='0.0.0.0', debug=True, port=port, allow_unsafe_werkzeug=True)
+    is_debug = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
+    socketio.run(app, host='0.0.0.0', debug=is_debug, port=port, allow_unsafe_werkzeug=is_debug)

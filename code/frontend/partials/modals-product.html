@@ -8,10 +8,13 @@
       </div>
       <div class="modal-body">
         <div class="row g-4">
-          <div class="col-md-6">
-            <div class="rm-detail-img-wrap">
-              <img id="detail-image" src="" alt="Sản phẩm" class="w-100 h-100 object-fit-cover" />
-            </div>
+            <div class="col-md-6">
+              <div class="rm-detail-img-wrap position-relative">
+                <img id="detail-image" src="" alt="Sản phẩm" class="w-100 h-100 object-fit-cover" />
+                <span id="detail-img-counter"
+                  class="badge bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2 d-none"></span>
+              </div>
+            <div id="detail-thumbs" class="d-flex gap-2 mt-2 flex-wrap"></div>
           </div>
           <div class="col-md-6 d-flex flex-column">
             <div class="d-flex flex-wrap gap-2 mb-2">
@@ -70,10 +73,42 @@
             <label for="post-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
             <input type="number" class="form-control rm-input" id="post-price" required min="1000" step="1000" placeholder="500000" />
           </div>
+
+          <!-- Bộ chọn nguồn hình ảnh -->
           <div class="mb-3">
-            <label for="post-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
-            <input type="text" class="form-control rm-input" id="post-image" placeholder="https://... (nhiều link cách nhau bằng dấu phẩy)" />
+            <label for="post-image-mode" class="form-label small fw-medium">Hình ảnh sản phẩm</label>
+            <select class="form-select rm-input mb-2" id="post-image-mode">
+              <option value="file" selected>Tải tệp từ máy tính</option>
+              <option value="preset">Chọn ảnh mẫu có sẵn</option>
+              <option value="url">Nhập đường dẫn hình ảnh (URL)</option>
+            </select>
+
+            <div id="post-image-file-group">
+              <input type="file" class="form-control rm-input" id="post-image-file" accept="image/*" multiple />
+              <div class="form-text">Hỗ trợ JPG, PNG, WebP (có thể chọn nhiều ảnh).</div>
+            </div>
+
+            <div id="post-image-preset-group" class="d-none">
+              <select class="form-select rm-input" id="post-image-preset">
+                <option value="">-- Chọn một ảnh minh họa --</option>
+                <option value="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=80">Đồ điện tử — Tai nghe chụp tai</option>
+                <option value="https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&q=80">Đồ điện tử — Laptop</option>
+                <option value="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&q=80">Đồ điện tử — Điện thoại</option>
+                <option value="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80">Thời trang — Đồng hồ</option>
+                <option value="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=80">Thời trang — Giày thể thao</option>
+                <option value="https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600&q=80">Sách &amp; Học tập — Sách</option>
+                <option value="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&q=80">Đồ gia dụng — Ghế Sofa</option>
+              </select>
+            </div>
+
+            <div id="post-image-url-group" class="d-none">
+              <input type="text" class="form-control rm-input" id="post-image-url-input" placeholder="https://... (nhiều link cách nhau bằng dấu phẩy)" />
+            </div>
+
+            <input type="hidden" id="post-image" />
+            <div id="post-image-preview" class="d-flex flex-wrap gap-2 mt-2"></div>
           </div>
+
           <div class="mb-0">
             <label for="post-description" class="form-label small fw-medium">Mô tả chi tiết</label>
             <textarea class="form-control rm-input" id="post-description" rows="3" required
@@ -123,10 +158,42 @@
             <label for="edit-price" class="form-label small fw-medium">Giá bán (VNĐ)</label>
             <input type="number" class="form-control rm-input" id="edit-price" required min="1000" step="1000" />
           </div>
+
+          <!-- Bộ chọn nguồn hình ảnh -->
           <div class="mb-3">
-            <label for="edit-image" class="form-label small fw-medium">Đường dẫn hình ảnh (URL)</label>
-            <input type="text" class="form-control rm-input" id="edit-image" placeholder="https://... (nhiều link cách nhau bằng dấu phẩy)" />
+            <label for="edit-image-mode" class="form-label small fw-medium">Hình ảnh sản phẩm</label>
+            <select class="form-select rm-input mb-2" id="edit-image-mode">
+              <option value="url" selected>Đường dẫn hình ảnh (URL)</option>
+              <option value="file">Tải tệp mới từ máy tính</option>
+              <option value="preset">Chọn ảnh mẫu có sẵn</option>
+            </select>
+
+            <div id="edit-image-file-group" class="d-none">
+              <input type="file" class="form-control rm-input" id="edit-image-file" accept="image/*" multiple />
+              <div class="form-text">Hỗ trợ JPG, PNG, WebP (có thể chọn nhiều ảnh).</div>
+            </div>
+
+            <div id="edit-image-preset-group" class="d-none">
+              <select class="form-select rm-input" id="edit-image-preset">
+                <option value="">-- Chọn một ảnh minh họa --</option>
+                <option value="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=80">Đồ điện tử — Tai nghe chụp tai</option>
+                <option value="https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&q=80">Đồ điện tử — Laptop</option>
+                <option value="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&q=80">Đồ điện tử — Điện thoại</option>
+                <option value="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&q=80">Thời trang — Đồng hồ</option>
+                <option value="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=80">Thời trang — Giày thể thao</option>
+                <option value="https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=600&q=80">Sách &amp; Học tập — Sách</option>
+                <option value="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&q=80">Đồ gia dụng — Ghế Sofa</option>
+              </select>
+            </div>
+
+            <div id="edit-image-url-group">
+              <input type="text" class="form-control rm-input" id="edit-image-url-input" placeholder="https://... (nhiều link cách nhau bằng dấu phẩy)" />
+            </div>
+
+            <input type="hidden" id="edit-image" />
+            <div id="edit-image-preview" class="d-flex flex-wrap gap-2 mt-2"></div>
           </div>
+
           <div class="mb-0">
             <label for="edit-description" class="form-label small fw-medium">Mô tả chi tiết</label>
             <textarea class="form-control rm-input" id="edit-description" rows="3" required></textarea>
