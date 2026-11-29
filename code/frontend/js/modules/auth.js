@@ -4,6 +4,7 @@ import { apiRequest } from '../services/api.js';
 import { initSocket, disconnectSocket } from '../services/socket.js';
 import { updateCartBadge } from './cart.js';
 import { showMarketplaceView, showDashboardView } from './navigation.js';
+import { refreshInboxBadge, setInboxBadgeCount } from './chat.js';
 
 export function renderAuthNav() {
   const authArea = document.getElementById('nav-auth-area');

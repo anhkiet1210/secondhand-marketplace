@@ -3,9 +3,14 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rm-modal">
       <div class="modal-header">
-        <div>
-          <h5 class="modal-title fw-bold mb-0" id="chat-partner-name">Nhắn tin</h5>
-          <small class="text-muted" id="chat-product-context"></small>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm rm-btn-outline" id="btn-back-to-inbox" title="Danh sách hội thoại">
+            <i class="bi bi-arrow-left"></i>
+          </button>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="chat-partner-name">Nhắn tin</h5>
+            <small class="text-muted" id="chat-product-context"></small>
+          </div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
       </div>
@@ -19,6 +24,28 @@
             <i class="bi bi-send-fill"></i>
           </button>
         </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Inbox Modal -->
+<div class="modal fade" id="inboxModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content rm-modal">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold mb-0">
+          <i class="bi bi-chat-dots me-2"></i>Hộp thư của bạn
+        </h5>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm rm-btn-outline" id="btn-refresh-inbox" title="Làm mới">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+      </div>
+      <div class="modal-body p-0">
+        <div id="inbox-list" class="list-group list-group-flush"></div>
       </div>
     </div>
   </div>
