@@ -72,19 +72,25 @@ DB_USER=root
 DB_PASSWORD=nhap_mat_khau_mysql_cua_ban
 DB_NAME=secondhand_marketplace_db
 
-# 2. Khóa bí mật tạo JWT Token (có thể giữ nguyên chuỗi mặc định)
+# 2. Bảo mật JWT & Webhook thanh toán
 #    Tên biến chuẩn là JWT_SECRET (JWT_SECRET_KEY cũ vẫn được chấp nhận)
 JWT_SECRET=secondhand_marketplace_secret_key_2026
+PAYMENT_WEBHOOK_SECRET=replace_with_webhook_hmac_secret
 
 # 3. Cấu hình Cloudinary để upload ảnh thật (Lấy thông tin nhóm trưởng gửi)
 CLOUDINARY_CLOUD_NAME=ten_cloud_cua_nhom
 CLOUDINARY_API_KEY=api_key_cua_nhom
 CLOUDINARY_API_SECRET=api_secret_cua_nhom
-```
 
-> **Lưu ý quan trọng:**
-> * **`DB_PASSWORD`**: Phải điền đúng mật khẩu tài khoản `root` MySQL mà bạn đã đặt khi cài MySQL Server trên máy mình.
-> * **`CLOUDINARY_...`**: Nhập đúng 3 thông số mà trưởng nhóm đã gửi qua nhóm chat để cả nhóm dùng chung kho lưu trữ ảnh.
+# 4. Cấu hình tài khoản nhận tiền VietQR (bắt buộc cho API tạo mã QR)
+VIETQR_BANK_ID=MB
+VIETQR_ACCOUNT_NO=0123456789
+VIETQR_ACCOUNT_NAME=NGUYEN VAN A
+
+# 5. Tùy chọn vận hành & tính năng
+ALLOW_PAYMENT_SIMULATION=true
+AUTO_APPROVE_PRODUCTS=false
+SOCKETIO_ASYNC_MODE=gevent
 
 ---
 
@@ -146,8 +152,12 @@ CLOUDINARY_API_SECRET=api_secret_cua_nhom
   * Server Flask chưa được bật hoặc đã tắt. Kiểm tra lại Terminal đang chạy `python main.py` ở cổng `5000`.
 * **Đăng nhập báo `Thiếu cấu hình JWT_SECRET`:**
   * Trong `code/backend/.env` chưa có `JWT_SECRET` (hoặc `JWT_SECRET_KEY`). Thêm dòng `JWT_SECRET=...` rồi khởi động lại server.
-* **Lỗi `Table '...messages' doesn't exist`, `Table '...payments' doesn't exist` hoặc `Unknown column 'public_id'`:**
-  * Chưa chạy migration. Thực hiện `python ../../database/migrate_tv6.py` trong `code/backend` (xem **Bước 3**).
+* **Tạo mã VietQR báo lỗi `500` (thiếu cấu hình `VIETQR`):**
+  * Kiểm tra đã khai báo đủ `VIETQR_BANK_ID`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME` trong `code/backend/.env` rồi khởi động lại server.
+* **Webhook thanh toán luôn trả `401`:**
+  * Chưa cấu hình `PAYMENT_WEBHOOK_SECRET` trong `.env` hoặc chữ ký HMAC trong header `X-Webhook-Signature` / trường `secure_hash` không khớp.
+* **Lỗi `Table '...messages' doesn't exist`, `Table '...payments' doesn't exist`, `Unknown column 'public_id'` hoặc `Unknown column 'note'`:**
+  * Chưa chạy (hoặc chưa chạy lại) migration. Thực hiện `python ../../database/migrate_tv6.py` trong `code/backend` (xem **Bước 3**).
 
 ---
 
