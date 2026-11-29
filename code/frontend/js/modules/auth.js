@@ -2,7 +2,7 @@ import { state } from '../state.js';
 import { escapeHtml, showModal, hideModal, setSubmitButtonLoading, showToast } from '../utils/dom.js';
 import { apiRequest } from '../services/api.js';
 import { initSocket, disconnectSocket } from '../services/socket.js';
-import { updateCartBadge } from './cart.js';
+import { updateCartBadge, loadCart, renderCartModal } from './cart.js';
 import { showMarketplaceView, showDashboardView } from './navigation.js';
 import { refreshInboxBadge, setInboxBadgeCount } from './chat.js';
 
@@ -91,6 +91,7 @@ export async function handleLogin(e) {
 
     renderAuthNav();
     initSocket();
+    await Promise.all([loadCart(), refreshInboxBadge()]);
     hideModal('authModal');
     e.target.reset();
     showToast('Đăng nhập thành công!', 'success');
@@ -157,6 +158,7 @@ export function logout() {
   disconnectSocket();
   renderAuthNav();
   updateCartBadge();
+  renderCartModal();
   showMarketplaceView({ navId: 'nav-all-products' });
   showToast('Đã đăng xuất và làm trống giỏ hàng.', 'info');
 }

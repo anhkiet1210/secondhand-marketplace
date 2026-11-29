@@ -13,8 +13,8 @@ import {
   updateSortDropdownUI
 } from './modules/catalog.js';
 import { openPostProductModal, handlePostProduct, handleEditProduct } from './modules/productModal.js';
-import { updateCartBadge, renderCartModal, handleCheckout } from './modules/cart.js';
-import { handleSendMessage } from './modules/chat.js';
+import { updateCartBadge, loadCart, renderCartModal, handleCheckout } from './modules/cart.js';
+import { handleSendMessage, refreshInboxBadge } from './modules/chat.js';
 import { loadAllPartials } from './utils/includeHtml.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -155,5 +155,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Initial load: categories first, then products
   await loadCategories();
-  await loadProducts();
+  await Promise.all([
+    loadProducts(),
+    state.token ? loadCart() : Promise.resolve(),
+    state.token ? refreshInboxBadge() : Promise.resolve()
+  ]);
 });
