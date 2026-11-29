@@ -49,6 +49,21 @@ function renderProductStatusBadge(status) {
   return `<span class="badge ${item.cls}">${escapeHtml(item.text)}</span>`;
 }
 
+// 1. Khai báo hàm hiển thị thông tin giao hàng
+function renderShippingInfo(order) {
+  if (!order?.shipping_name && !order?.shipping_phone && !order?.shipping_address) {
+    return '';
+  }
+  return `
+    <div class="small text-muted mt-1">
+      <i class="bi bi-geo-alt-fill text-danger me-1"></i>
+      <strong>Giao tới:</strong> ${escapeHtml(order.shipping_name || '')}
+      ${order.shipping_phone ? `— ${escapeHtml(order.shipping_phone)}` : ''}
+      ${order.shipping_address ? `(${escapeHtml(order.shipping_address)})` : ''}
+    </div>
+  `;
+}
+
 async function toggleProductVisibility(productId, btn) {
   if (btn) btn.disabled = true;
   try {
@@ -204,6 +219,7 @@ export async function loadBuyOrders() {
                 ${renderPaymentStatusBadge(o)}
               </div>
               <div class="small text-muted mt-1">Trạng thái đơn: ${renderOrderStatusText(status)}</div>
+              ${renderShippingInfo(o)}
               ${o.note ? `<div class="small text-muted">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
               <div class="fw-bold text-primary mt-1">${formatPrice(o.total_amount ?? o.total)}</div>
             </div>
@@ -275,6 +291,7 @@ export async function loadSellOrders() {
               </div>
               <div class="small text-muted mt-1">Người mua: ${escapeHtml(o.buyer_name || 'Khách hàng')}</div>
               <div class="small text-muted">Trạng thái đơn: ${renderOrderStatusText(status)}</div>
+              ${renderShippingInfo(o)}
               ${o.note ? `<div class="small text-muted">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
               <div class="fw-bold text-primary mt-1">${formatPrice(o.total_amount ?? o.total)}</div>
             </div>
