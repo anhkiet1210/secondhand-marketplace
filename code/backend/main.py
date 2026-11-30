@@ -18,6 +18,8 @@ import bcrypt
 import jwt
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_socketio import SocketIO
 
 from app.database import get_db_cursor, get_db_transaction
@@ -32,7 +34,83 @@ from app.services.cloudinary_service import (
     upload_image,
 )
 
-app = Flask(__name__)
+_WEAK_SECRETS = {
+    "replace_with_strong_random_secret",
+    "replace_with_webhook_hmac_secret",
+    "secondhand_marketplace_secret_key_2026",
+    "secret",
+    "changeme",
+}
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
+)
+socketio = SocketIO()
+
+def _parse_cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "http://localhost:5000,http://127.0.0.1:5000")
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    return origins or ["http://localhost:5000", "http://127.0.0.1:5000"]
+
+
+def _validate_secrets(flask_app: Flask) -> None:
+    is_strict = not (flask_app.debug or flask_app.testing)
+    secret_pairs = [
+        ("JWT_SECRET", get_jwt_secret() or ""),
+        ("PAYMENT_WEBHOOK_SECRET", (os.getenv("PAYMENT_WEBHOOK_SECRET") or "").strip()),
+    ]
+    for key, val in secret_pairs:
+        if not val or val.lower() in _WEAK_SECRETS or len(val) < 32:
+            msg = f"{key} yếu, trống hoặc đang dùng giá trị mẫu (cần >= 32 ký tự ngẫu nhiên)."
+            if is_strict:
+                raise RuntimeError(msg)
+            flask_app.logger.warning("SECURITY WARNING: %s", msg)
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    flask_app = Flask(__name__)
+    flask_app.debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    flask_app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5MB
+
+    if test_config:
+        flask_app.config.update(test_config)
+
+    flask_app.config.setdefault("RATELIMIT_ENABLED", not flask_app.testing)
+
+    _validate_secrets(flask_app)
+
+    allowed_origins = _parse_cors_origins()
+    CORS(flask_app, origins=allowed_origins, supports_credentials=True)
+    limiter.init_app(flask_app)
+
+    socketio.init_app(
+        flask_app,
+        cors_allowed_origins=allowed_origins,
+        async_mode=ASYNC_MODE,
+        ping_timeout=60,
+        ping_interval=25,
+    )
+    register_socket_events(socketio)
+
+    flask_app.register_blueprint(payment_bp)
+    flask_app.register_blueprint(chat_bp)
+
+    @flask_app.errorhandler(413)
+    def handle_file_too_large(_error):
+        return jsonify({"message": "Ảnh vượt quá giới hạn 5MB"}), 413
+
+    @flask_app.errorhandler(429)
+    def handle_rate_limit_exceeded(_error):
+        return jsonify({
+            "message": "Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau 1 phút!"
+        }), 429
+
+    return flask_app
+
+
+app = create_app()
+
 CORS(app)
 
 # Cấu hình WebSockets SocketIO cho tính năng Chat & Thông báo thanh toán thời gian thực
@@ -177,6 +255,7 @@ def test_db():
 
 # 4. API Đăng ký tài khoản
 @app.route('/api/register', methods=['POST'])
+@limiter.limit("5 per minute")
 def register():
     data = get_json_dict()
 
@@ -212,6 +291,7 @@ def register():
 
 # 5. API Đăng nhập
 @app.route('/api/login', methods=['POST'])
+@limiter.limit("5 per minute")
 def login():
     data = get_json_dict()
 
@@ -481,7 +561,6 @@ def get_product_detail(product_id):
                     c.slug AS category_slug,
                     u.id AS seller_id,
                     u.full_name AS seller_name,
-                    u.phone AS seller_phone,
                     u.created_at AS seller_joined_at
                 FROM PRODUCTS p
                 LEFT JOIN CATEGORIES c ON p.category_id = c.id
