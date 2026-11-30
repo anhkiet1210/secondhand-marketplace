@@ -10,7 +10,7 @@ import hmac
 import hashlib
 import uuid
 import urllib.parse
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import Blueprint, jsonify, request, current_app
 from app.database import get_db_cursor
 from app.auth import token_required
@@ -34,6 +34,12 @@ def is_simulation_enabled() -> bool:
     if flag in ('false', '0', 'no'):
         return False
     return os.getenv('FLASK_DEBUG', 'false').strip().lower() == 'true'
+
+
+def get_json_dict() -> dict:
+    """Đảm bảo payload JSON luôn là dict để tránh lỗi AttributeError khi client gửi kiểu khác."""
+    parsed = request.get_json(silent=True)
+    return parsed if isinstance(parsed, dict) else {}
 
 
 def parse_positive_int(value):
@@ -63,6 +69,11 @@ def parse_positive_decimal(value):
     return amount
 
 
+def normalize_vnd_amount(amount: Decimal) -> int:
+    """Chuẩn hóa số tiền VND về số nguyên bằng làm tròn ROUND_HALF_UP để đồng nhất giữa tạo QR và giả lập."""
+    return int(amount.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
 def emit_payment_success(buyer_id: int, order_id: int, order_status: str):
     """Phát sự kiện SocketIO payment_success tới người mua và ghi log cảnh báo nếu lỗi."""
     try:
@@ -83,6 +94,42 @@ def emit_payment_success(buyer_id: int, order_id: int, order_status: str):
             "Không thể phát sự kiện SocketIO payment_success cho đơn #%s (user_%s): %s",
             order_id, buyer_id, exc
         )
+
+
+def log_manual_refund_alert(
+    reason: str,
+    payment: dict,
+    paid_amount: Decimal,
+    raw_body: bytes,
+    extracted_tx_code: str = None,
+    expected_amount: Decimal = None,
+    extra: dict = None,
+):
+    """
+    Ghi log cảnh báo chuẩn hóa (JSON) khi tiền đã về qua Webhook nhưng cần Admin
+    đối soát và hoàn tiền thủ công (đơn đã hủy/đã hoàn tiền, chuyển thiếu hoặc chuyển dư).
+    """
+    raw_preview = raw_body.decode('utf-8', errors='replace')[:2000]
+    alert_data = {
+        "event": "MANUAL_REFUND_REQUIRED",
+        "reason": reason,
+        "order_id": payment.get('order_id'),
+        "payment_id": payment.get('id'),
+        "buyer_id": payment.get('buyer_id'),
+        "transaction_code": payment.get('transaction_code') or extracted_tx_code,
+        "order_status": payment.get('order_status'),
+        "payment_status": payment.get('status'),
+        "paid_amount": str(paid_amount),
+        "expected_amount": str(expected_amount) if expected_amount is not None else str(payment.get('amount')),
+        "raw_payload": raw_preview,
+    }
+    if extra:
+        alert_data.update(extra)
+
+    current_app.logger.error(
+        "[MANUAL_REFUND_REQUIRED] %s",
+        json.dumps(alert_data, ensure_ascii=False)
+    )
 
 
 def verify_webhook_signature(raw_body: bytes, payload: dict) -> bool:
@@ -134,7 +181,7 @@ def verify_webhook_signature(raw_body: bytes, payload: dict) -> bool:
 @token_required
 def create_vietqr_payment(current_user):
     """Tạo thông tin thanh toán VietQR cho một đơn hàng cụ thể."""
-    data = request.get_json(silent=True) or {}
+    data = get_json_dict()
     order_id = parse_positive_int(data.get('order_id'))
 
     if not order_id:
@@ -195,7 +242,7 @@ def create_vietqr_payment(current_user):
                     "message": "Giá trị đơn hàng không hợp lệ (phải lớn hơn 0)!"
                 }), 400
 
-            amount = int(round(order_amount))
+            amount = normalize_vnd_amount(order_amount)
             if amount <= 0:
                 return jsonify({
                     "status": "error",
@@ -311,7 +358,7 @@ def get_payment_status(current_user, order_id):
 def payment_webhook():
     """Webhook nhận thông báo giao dịch (bắt buộc chữ ký HMAC-SHA256 & đối chiếu số tiền bằng Decimal)."""
     raw_body = request.get_data()
-    payload = request.get_json(silent=True) or {}
+    payload = get_json_dict()
 
     if not verify_webhook_signature(raw_body, payload):
         return jsonify({"status": "error", "message": "Chữ ký xác thực webhook không hợp lệ!"}), 401
@@ -329,10 +376,12 @@ def payment_webhook():
 
     raw_order_id = payload.get('order_id')
     order_id = None
+    explicit_order_id = False
     if raw_order_id is not None:
         order_id = parse_positive_int(raw_order_id)
         if not order_id:
             return jsonify({"status": "error", "message": "order_id trong webhook phải là số nguyên dương!"}), 400
+        explicit_order_id = True
     else:
         don_match = re.search(r'\b(?:DON|RM)\s*(\d+)\b', raw_text, re.IGNORECASE)
         if don_match:
@@ -353,7 +402,8 @@ def payment_webhook():
         with get_db_cursor(commit=True) as cursor:
             if extracted_tx_code:
                 cursor.execute("""
-                    SELECT p.id, p.order_id, p.amount, p.status, o.buyer_id, o.status AS order_status
+                    SELECT p.id, p.order_id, p.transaction_code, p.amount, p.status,
+                           o.buyer_id, o.status AS order_status
                     FROM PAYMENTS p
                     JOIN ORDERS o ON p.order_id = o.id
                     WHERE p.transaction_code = %s
@@ -361,7 +411,8 @@ def payment_webhook():
                 """, (extracted_tx_code,))
             else:
                 cursor.execute("""
-                    SELECT p.id, p.order_id, p.amount, p.status, o.buyer_id, o.status AS order_status
+                    SELECT p.id, p.order_id, p.transaction_code, p.amount, p.status,
+                           o.buyer_id, o.status AS order_status
                     FROM PAYMENTS p
                     JOIN ORDERS o ON p.order_id = o.id
                     WHERE p.order_id = %s
@@ -373,21 +424,59 @@ def payment_webhook():
             if not payment:
                 return jsonify({"status": "error", "message": "Không tìm thấy giao dịch tương ứng!"}), 404
 
+            if explicit_order_id and payment['order_id'] != order_id:
+                return jsonify({
+                    "status": "error",
+                    "message": "order_id và transaction_code trong webhook không khớp cùng một đơn hàng!"
+                }), 400
+
             if payment['status'] == 'completed':
                 return jsonify({"status": "success", "message": "Giao dịch này đã được xác nhận trước đó."}), 200
 
-            if payment['order_status'] == 'cancelled':
-                return jsonify({"status": "error", "message": "Đơn hàng đã bị hủy!"}), 400
+            if payment['order_status'] == 'cancelled' or payment['status'] == 'refunded':
+                log_manual_refund_alert(
+                    reason="webhook_received_for_cancelled_or_refunded_order",
+                    payment=payment,
+                    paid_amount=paid_amount,
+                    raw_body=raw_body,
+                    extracted_tx_code=extracted_tx_code,
+                )
+                return jsonify({
+                    "status": "error",
+                    "manual_refund_required": True,
+                    "message": "Đơn hàng đã bị hủy hoặc đã hoàn tiền! Hệ thống đã ghi log cảnh báo để quản trị viên xử lý hoàn tiền thủ công."
+                }), 400
 
             expected_amount = parse_positive_decimal(payment['amount'])
             if expected_amount is None:
                 return jsonify({"status": "error", "message": "Số tiền yêu cầu của giao dịch không hợp lệ!"}), 400
 
             if paid_amount < expected_amount:
+                log_manual_refund_alert(
+                    reason="underpaid_webhook_amount",
+                    payment=payment,
+                    paid_amount=paid_amount,
+                    raw_body=raw_body,
+                    extracted_tx_code=extracted_tx_code,
+                    expected_amount=expected_amount,
+                    extra={"shortfall_amount": str(expected_amount - paid_amount)},
+                )
                 return jsonify({
                     "status": "error",
-                    "message": f"Số tiền thanh toán ({paid_amount}) nhỏ hơn giá trị đơn hàng ({expected_amount})!"
+                    "manual_refund_required": True,
+                    "message": f"Số tiền thanh toán ({paid_amount}) nhỏ hơn giá trị đơn hàng ({expected_amount})! Hệ thống đã ghi log đối soát."
                 }), 400
+
+            if paid_amount > expected_amount:
+                log_manual_refund_alert(
+                    reason="overpaid_webhook_amount",
+                    payment=payment,
+                    paid_amount=paid_amount,
+                    raw_body=raw_body,
+                    extracted_tx_code=extracted_tx_code,
+                    expected_amount=expected_amount,
+                    extra={"overpaid_amount": str(paid_amount - expected_amount)},
+                )
 
             cursor.execute("""
                 UPDATE PAYMENTS
@@ -431,7 +520,7 @@ def simulate_payment_success(current_user):
             "message": "Tính năng giả lập thanh toán đang bị tắt trên máy chủ!"
         }), 403
 
-    data = request.get_json(silent=True) or {}
+    data = get_json_dict()
     order_id = parse_positive_int(data.get('order_id'))
     if not order_id:
         return jsonify({"status": "error", "message": "Mã đơn hàng order_id phải là số nguyên dương!"}), 400
@@ -459,6 +548,10 @@ def simulate_payment_success(current_user):
             if order_amount is None:
                 return jsonify({"status": "error", "message": "Giá trị đơn hàng không hợp lệ (phải lớn hơn 0)!"}), 400
 
+            amount = normalize_vnd_amount(order_amount)
+            if amount <= 0:
+                return jsonify({"status": "error", "message": "Số tiền thanh toán phải lớn hơn 0!"}), 400
+
             cursor.execute("""
                 SELECT id, status, transaction_code
                 FROM PAYMENTS
@@ -475,6 +568,12 @@ def simulate_payment_success(current_user):
                     "message": "Đơn hàng này đã được thanh toán trước đó!"
                 }), 200
 
+            if existing_payment and existing_payment['status'] == 'refunded':
+                return jsonify({
+                    "status": "error",
+                    "message": "Giao dịch này đã được hoàn tiền, không thể giả lập thanh toán lại!"
+                }), 400
+
             if order['status'] == 'completed':
                 return jsonify({"status": "error", "message": "Đơn hàng đã hoàn tất!"}), 400
 
@@ -487,7 +586,7 @@ def simulate_payment_success(current_user):
                         amount = %s,
                         payment_gateway_response = %s
                     WHERE id = %s
-                """, (order_amount, sim_note, existing_payment['id']))
+                """, (amount, sim_note, existing_payment['id']))
             else:
                 tx_code = f"SHP{order['id']}_SIM{uuid.uuid4().hex[:3].upper()}"
                 cursor.execute("""
@@ -495,7 +594,7 @@ def simulate_payment_success(current_user):
                         order_id, payment_method, transaction_code, amount, status, payment_gateway_response
                     )
                     VALUES (%s, 'vietqr', %s, %s, 'completed', %s)
-                """, (order_id, tx_code, order_amount, sim_note))
+                """, (order_id, tx_code, amount, sim_note))
 
             cursor.execute("""
                 UPDATE ORDERS

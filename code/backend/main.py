@@ -13,7 +13,7 @@ if ASYNC_MODE == 'gevent':
         ASYNC_MODE = 'threading'
 
 import datetime
-import math
+from decimal import Decimal, InvalidOperation
 import bcrypt
 import jwt
 from flask import Flask, jsonify, request
@@ -52,6 +52,39 @@ def server_error_response(context: str, exc: Exception, public_message: str = "�
     return jsonify({"status": "error", "message": message}), 500
 
 
+def get_json_dict() -> dict:
+    """Đảm bảo dữ liệu JSON nhận vào luôn là dict, tránh lỗi AttributeError khi client gửi list/primitive."""
+    parsed = request.get_json(silent=True)
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def parse_positive_int(value):
+    """Kiểm tra và chuyển đổi sang số nguyên dương (loại trừ bool, số <= 0, float, chuỗi không hợp lệ)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = int(value)
+        if str(parsed) != str(value).strip() and not isinstance(value, int):
+            return None
+        return parsed if parsed > 0 else None
+    except (ValueError, TypeError):
+        return None
+
+
+def parse_positive_decimal(value):
+    """Chuyển đổi giá trị tiền tệ sang Decimal hợp lệ, hữu hạn (không NaN/Infinity, không bool) và > 0."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        amount = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+    if not amount.is_finite() or amount <= 0:
+        return None
+    return amount
+
+
 def parse_product_images(images):
     """Lọc danh sách ảnh hợp lệ (URL không rỗng) và chuẩn hóa sort_order liên tục."""
     if not isinstance(images, list) or len(images) > 3:
@@ -72,6 +105,40 @@ def parse_product_images(images):
             parsed.append((url, pid, len(parsed)))
 
     return parsed
+
+
+def attach_order_items(cursor, orders: list):
+    """Gắn danh sách ORDER_ITEMS vào từng đơn hàng bằng 1 truy vấn duy nhất (tránh N+1 query)."""
+    if not orders:
+        return
+
+    order_ids = [order['id'] for order in orders]
+    placeholders = ', '.join(['%s'] * len(order_ids))
+    cursor.execute(
+        f"""
+        SELECT
+            oi.id,
+            oi.order_id,
+            oi.product_id,
+            oi.title_snapshot,
+            oi.price_snapshot,
+            pi.image_url AS thumbnail
+        FROM ORDER_ITEMS oi
+        LEFT JOIN PRODUCT_IMAGES pi ON oi.product_id = pi.product_id AND pi.sort_order = 0
+        WHERE oi.order_id IN ({placeholders})
+        ORDER BY oi.id ASC
+        """,
+        tuple(order_ids)
+    )
+
+    items_by_order = {oid: [] for oid in order_ids}
+    for item in cursor.fetchall():
+        oid = item.pop('order_id')
+        item['price_snapshot'] = float(item['price_snapshot'])
+        items_by_order.setdefault(oid, []).append(item)
+
+    for order in orders:
+        order['items'] = items_by_order.get(order['id'], [])
 
 
 @app.route('/', methods=['GET'])
@@ -95,7 +162,7 @@ def test_db():
 # 4. API Đăng ký tài khoản
 @app.route('/api/register', methods=['POST'])
 def register():
-    data = request.get_json(silent=True) or {}
+    data = get_json_dict()
 
     if not data.get('email') or not data.get('password') or not data.get('full_name'):
         return jsonify({"message": "Vui lòng nhập đầy đủ email, mật khẩu và họ tên!"}), 400
@@ -130,7 +197,7 @@ def register():
 # 5. API Đăng nhập
 @app.route('/api/login', methods=['POST'])
 def login():
-    data = request.get_json(silent=True) or {}
+    data = get_json_dict()
 
     if not data.get('email') or not data.get('password'):
         return jsonify({"message": "Vui lòng nhập email và mật khẩu!"}), 400
@@ -208,29 +275,30 @@ def get_current_user(current_user):
 @app.route('/api/products', methods=['POST'])
 @token_required
 def create_product(current_user):
-    data = request.get_json(silent=True)
+    data = get_json_dict()
 
     if not data:
         return jsonify({"message": "Dữ liệu gửi lên không hợp lệ!"}), 400
 
-    title = (data.get('title') or '').strip()
-    description = (data.get('description') or '').strip()
-    price = data.get('price')
-    condition_status = (data.get('condition_status') or '').strip()
-    category_id = data.get('category_id')
+    title = (str(data.get('title') or '')).strip()
+    description = (str(data.get('description') or '')).strip()
+    raw_price = data.get('price')
+    condition_status = (str(data.get('condition_status') or '')).strip()
+    raw_category_id = data.get('category_id')
     images = data.get('images', [])
 
-    if not title or price is None or not condition_status or not category_id:
+    if not title or raw_price is None or not condition_status or raw_category_id is None:
         return jsonify({
             "message": "Vui lòng nhập đầy đủ: title, price, condition_status và category_id!"
         }), 400
 
-    try:
-        price_val = float(price)
-        if not math.isfinite(price_val) or price_val <= 0:
-            return jsonify({"message": "Giá sản phẩm phải là số hợp lệ lớn hơn 0!"}), 400
-    except (ValueError, TypeError):
-        return jsonify({"message": "Giá sản phẩm phải là một số hợp lệ!"}), 400
+    price_val = parse_positive_decimal(raw_price)
+    if price_val is None:
+        return jsonify({"message": "Giá sản phẩm phải là số hợp lệ lớn hơn 0!"}), 400
+
+    category_id = parse_positive_int(raw_category_id)
+    if not category_id:
+        return jsonify({"message": "category_id phải là số nguyên dương hợp lệ!"}), 400
 
     valid_conditions = ['like_new', 'good', 'fair', 'poor']
     if condition_status not in valid_conditions:
@@ -458,11 +526,11 @@ def get_product_detail(product_id):
 @app.route('/api/cart', methods=['POST'])
 @token_required
 def add_to_cart(current_user):
-    data = request.get_json(silent=True) or {}
-    product_id = data.get('product_id')
+    data = get_json_dict()
+    product_id = parse_positive_int(data.get('product_id'))
 
     if not product_id:
-        return jsonify({"message": "Vui lòng cung cấp product_id!"}), 400
+        return jsonify({"message": "Vui lòng cung cấp product_id hợp lệ (số nguyên dương)!"}), 400
 
     user_id = current_user['user_id']
     try:
@@ -535,18 +603,19 @@ def get_cart(current_user):
             cursor.execute(sql, (user_id,))
             items = cursor.fetchall()
 
-            total_amount = 0.0
+            total_amount = Decimal('0')
             for item in items:
-                item['price'] = float(item['price'])
+                price_dec = Decimal(str(item['price']))
+                item['price'] = float(price_dec)
                 if item['added_at']:
                     item['added_at'] = item['added_at'].isoformat()
                 if item['product_status'] == 'active':
-                    total_amount += item['price']
+                    total_amount += price_dec
 
         return jsonify({
             "status": "success",
             "total_items": len(items),
-            "total_amount": total_amount,
+            "total_amount": float(total_amount),
             "items": items
         }), 200
     except Exception as e:
@@ -580,11 +649,11 @@ def remove_from_cart(current_user, product_id):
 @app.route('/api/orders', methods=['POST'])
 @token_required
 def create_order(current_user):
-    data = request.get_json(silent=True) or {}
-    shipping_name = (data.get('shipping_name') or '').strip()
-    shipping_phone = (data.get('shipping_phone') or '').strip()
-    shipping_address = (data.get('shipping_address') or '').strip()
-    note = (data.get('note') or '').strip() or None
+    data = get_json_dict()
+    shipping_name = (str(data.get('shipping_name') or '')).strip()
+    shipping_phone = (str(data.get('shipping_phone') or '')).strip()
+    shipping_address = (str(data.get('shipping_address') or '')).strip()
+    note = (str(data.get('note') or '')).strip() or None
 
     if not shipping_name or not shipping_phone or not shipping_address:
         return jsonify({
@@ -638,7 +707,10 @@ def create_order(current_user):
 
             created_orders = []
             for seller_id, seller_items in orders_by_seller.items():
-                seller_total = sum(float(item['price']) for item in seller_items)
+                seller_total = sum(
+                    (Decimal(str(item['price'])) for item in seller_items),
+                    Decimal('0')
+                )
                 cursor.execute(sql_order, (
                     buyer_id,
                     seller_id,
@@ -662,7 +734,7 @@ def create_order(current_user):
                 created_orders.append({
                     "order_id": order_id,
                     "seller_id": seller_id,
-                    "total_amount": seller_total,
+                    "total_amount": float(seller_total),
                     "status": "pending",
                     "shipping_name": shipping_name,
                     "shipping_phone": shipping_phone,
@@ -720,24 +792,7 @@ def get_my_orders(current_user):
                 if order['created_at']:
                     order['created_at'] = order['created_at'].isoformat()
 
-                cursor.execute(
-                    """
-                    SELECT
-                        oi.id,
-                        oi.product_id,
-                        oi.title_snapshot,
-                        oi.price_snapshot,
-                        pi.image_url AS thumbnail
-                    FROM ORDER_ITEMS oi
-                    LEFT JOIN PRODUCT_IMAGES pi ON oi.product_id = pi.product_id AND pi.sort_order = 0
-                    WHERE oi.order_id = %s
-                    """,
-                    (order['id'],)
-                )
-                items = cursor.fetchall()
-                for item in items:
-                    item['price_snapshot'] = float(item['price_snapshot'])
-                order['items'] = items
+            attach_order_items(cursor, orders)
 
         return jsonify({
             "status": "success",
@@ -865,24 +920,7 @@ def get_seller_orders(current_user):
                 if order['created_at']:
                     order['created_at'] = order['created_at'].isoformat()
 
-                cursor.execute(
-                    """
-                    SELECT
-                        oi.id,
-                        oi.product_id,
-                        oi.title_snapshot,
-                        oi.price_snapshot,
-                        pi.image_url AS thumbnail
-                    FROM ORDER_ITEMS oi
-                    LEFT JOIN PRODUCT_IMAGES pi ON oi.product_id = pi.product_id AND pi.sort_order = 0
-                    WHERE oi.order_id = %s
-                    """,
-                    (order['id'],)
-                )
-                items = cursor.fetchall()
-                for item in items:
-                    item['price_snapshot'] = float(item['price_snapshot'])
-                order['items'] = items
+            attach_order_items(cursor, orders)
 
         return jsonify({
             "status": "success",
@@ -896,8 +934,8 @@ def get_seller_orders(current_user):
 @app.route('/api/orders/<int:order_id>/status', methods=['PATCH'])
 @token_required
 def update_order_status(current_user, order_id):
-    data = request.get_json(silent=True) or {}
-    new_status = (data.get('status') or '').strip()
+    data = get_json_dict()
+    new_status = (str(data.get('status') or '')).strip()
     user_id = current_user['user_id']
     is_admin = (current_user.get('role') == 'admin')
 
@@ -928,9 +966,15 @@ def update_order_status(current_user, order_id):
                 conn.rollback()
                 return jsonify({"message": "Đơn hàng đã kết thúc, không thể thay đổi trạng thái!"}), 400
 
-            # Khóa bản ghi thanh toán gần nhất để kiểm tra đồng bộ
+            # Khóa bản ghi thanh toán gần nhất kèm đầy đủ thông tin đối soát
             cursor.execute(
-                "SELECT id, status FROM PAYMENTS WHERE order_id = %s ORDER BY id DESC LIMIT 1 FOR UPDATE",
+                """
+                SELECT id, status, transaction_code, amount
+                FROM PAYMENTS
+                WHERE order_id = %s
+                ORDER BY id DESC LIMIT 1
+                FOR UPDATE
+                """,
                 (order_id,)
             )
             payment = cursor.fetchone()
@@ -977,11 +1021,20 @@ def update_order_status(current_user, order_id):
                                 (payment['id'],)
                             )
                         except Exception:
-                            # Fallback nếu ENUM cột status của bảng PAYMENTS chưa có giá trị 'refunded'
                             cursor.execute(
                                 "UPDATE PAYMENTS SET status = 'failed' WHERE id = %s",
                                 (payment['id'],)
                             )
+                        app.logger.warning(
+                            "[MANUAL_REFUND_REQUIRED] Admin user_id=%s hủy đơn #%s đã thanh toán "
+                            "(payment_id=%s, tx=%s, amount=%s, buyer_id=%s). Cần chuyển hoàn thủ công qua ngân hàng.",
+                            user_id,
+                            order_id,
+                            payment['id'],
+                            payment.get('transaction_code'),
+                            payment.get('amount'),
+                            order['buyer_id'],
+                        )
 
                 # Khôi phục trạng thái 'active' cho các sản phẩm trong đơn
                 cursor.execute("SELECT product_id FROM ORDER_ITEMS WHERE order_id = %s", (order_id,))
@@ -1063,8 +1116,8 @@ def moderate_product(current_user, product_id):
     if current_user.get('role') != 'admin':
         return jsonify({"message": "Chức năng này chỉ dành cho Quản trị viên (Admin)!"}), 403
 
-    data = request.get_json(silent=True) or {}
-    new_status = (data.get('status') or '').strip()
+    data = get_json_dict()
+    new_status = (str(data.get('status') or '')).strip()
 
     if new_status not in ['active', 'rejected']:
         return jsonify({"message": "Trạng thái duyệt chỉ chấp nhận 'active' hoặc 'rejected'!"}), 400
@@ -1190,27 +1243,28 @@ def get_seller_product_detail(current_user, product_id):
 @app.route('/api/products/<int:product_id>', methods=['PUT'])
 @token_required
 def update_product(current_user, product_id):
-    data = request.get_json(silent=True) or {}
+    data = get_json_dict()
     seller_id = current_user['user_id']
 
-    title = (data.get('title') or '').strip()
-    description = (data.get('description') or '').strip()
-    price = data.get('price')
-    condition_status = (data.get('condition_status') or '').strip()
-    category_id = data.get('category_id')
+    title = (str(data.get('title') or '')).strip()
+    description = (str(data.get('description') or '')).strip()
+    raw_price = data.get('price')
+    condition_status = (str(data.get('condition_status') or '')).strip()
+    raw_category_id = data.get('category_id')
     images = data.get('images')
 
-    if not title or price is None or not condition_status or not category_id:
+    if not title or raw_price is None or not condition_status or raw_category_id is None:
         return jsonify({
             "message": "Vui lòng nhập đầy đủ: title, price, condition_status và category_id!"
         }), 400
 
-    try:
-        price_val = float(price)
-        if not math.isfinite(price_val) or price_val <= 0:
-            return jsonify({"message": "Giá sản phẩm phải là số hợp lệ lớn hơn 0!"}), 400
-    except (ValueError, TypeError):
-        return jsonify({"message": "Giá sản phẩm không hợp lệ!"}), 400
+    price_val = parse_positive_decimal(raw_price)
+    if price_val is None:
+        return jsonify({"message": "Giá sản phẩm phải là số hợp lệ lớn hơn 0!"}), 400
+
+    category_id = parse_positive_int(raw_category_id)
+    if not category_id:
+        return jsonify({"message": "category_id phải là số nguyên dương hợp lệ!"}), 400
 
     valid_conditions = ['like_new', 'good', 'fair', 'poor']
     if condition_status not in valid_conditions:
