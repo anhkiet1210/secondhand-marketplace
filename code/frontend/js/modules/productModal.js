@@ -22,10 +22,17 @@ import { loadProducts } from './catalog.js';
 import { loadMyProducts } from './dashboard.js';
 
 const MAX_IMAGES = 3;
+const MAX_IMAGE_URL_LENGTH = 255;
 const VALID_CONDITIONS = new Set(['like_new', 'good', 'fair', 'poor']);
 
 // Mỗi phần tử có dạng { url: string, public_id: string | null }
 const selectedImagesMap = { post: [], edit: [] };
+// Theo dõi trạng thái tải ảnh để chặn submit khi đang upload hoặc vừa gặp lỗi upload
+const uploadStateMap = {
+  post: { uploading: false, error: '' },
+  edit: { uploading: false, error: '' }
+};
+
 let activeDetailRequestId = 0;
 let activeEditRequestId = 0;
 
@@ -78,7 +85,9 @@ function getFinalImages(prefix) {
 
   const hiddenVal = document.getElementById(`${prefix}-image`)?.value || '';
   const parsed = splitUrlText(hiddenVal).slice(0, MAX_IMAGES);
-  return parsed.length > 0 ? parsed : [PLACEHOLDER_IMG];
+  return parsed.length > 0
+    ? parsed.map((url) => ({ url, public_id: null }))
+    : [{ url: PLACEHOLDER_IMG, public_id: null }];
 }
 
 function getSellerName(product = {}) {
@@ -90,70 +99,135 @@ function getSellerName(product = {}) {
   );
 }
 
-function compressImageFile(file, maxDimension = 480, quality = 0.65) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không thể đọc tệp hình ảnh.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Tệp hình ảnh không hợp lệ.'));
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+function getFormByPrefix(prefix) {
+  return document.getElementById(
+    prefix === 'post' ? 'post-product-form' : 'edit-product-form'
+  );
 }
 
-async function uploadOrEncodeFiles(files) {
+function updateFormUploadAvailability(prefix) {
+  const form = getFormByPrefix(prefix);
+  const submitBtn = form?.querySelector('button[type="submit"]');
+  if (!submitBtn) return;
+
+  const { uploading, error } = uploadStateMap[prefix];
+  submitBtn.disabled = Boolean(uploading || error);
+}
+
+function buildUploadErrorMessage(status, payload = {}) {
+  const serverMsg = (payload?.error || payload?.message || '').trim();
+
+  if (status === 413) {
+    return (
+      serverMsg ||
+      'Ảnh tải lên vượt quá dung lượng cho phép. Vui lòng chọn ảnh nhẹ hơn.'
+    );
+  }
+  if (status === 503) {
+    return (
+      serverMsg ||
+      'Dịch vụ lưu trữ ảnh (Cloudinary) chưa được cấu hình trên máy chủ. Vui lòng cấu hình Cloudinary hoặc chuyển sang mục nhập URL ảnh.'
+    );
+  }
+  if (status === 500) {
+    return (
+      serverMsg ||
+      'Máy chủ gặp lỗi khi tải ảnh lên Cloudinary. Vui lòng thử lại sau hoặc chuyển sang nhập URL ảnh.'
+    );
+  }
+  if (status === 401 || status === 403) {
+    return (
+      serverMsg ||
+      'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại để tải ảnh.'
+    );
+  }
+  if (status === 400) {
+    return serverMsg || 'Tệp hình ảnh không hợp lệ hoặc vượt quá số lượng cho phép.';
+  }
+
+  return serverMsg || `Tải ảnh lên thất bại (mã lỗi ${status}).`;
+}
+
+async function uploadFilesToServer(files) {
   const token =
     state.token ||
     localStorage.getItem('token') ||
     localStorage.getItem('rm_token') ||
     '';
 
-  if (token) {
-    try {
-      const formData = new FormData();
-      files.forEach((f) => formData.append('images', f));
+  if (!token) {
+    throw new Error('Vui lòng đăng nhập lại để tải ảnh sản phẩm lên máy chủ.');
+  }
 
-      const res = await fetch(`${API_BASE}/upload`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData
-      });
+  const formData = new FormData();
+  files.forEach((file) => formData.append('images', file));
 
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.images) && data.images.length > 0) {
-          return normalizeImageEntries(data.images);
-        }
-      }
-    } catch {
-      // Bỏ qua lỗi mạng/Cloudinary để chuyển sang nén Base64 dự phòng
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
+    });
+  } catch {
+    throw new Error(
+      'Không thể kết nối tới API tải ảnh. Vui lòng kiểm tra kết nối mạng hoặc chuyển sang mục nhập URL ảnh.'
+    );
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(buildUploadErrorMessage(res.status, data));
+  }
+
+  const uploaded = normalizeImageEntries(data?.images).filter(
+    (item) =>
+      !item.url.toLowerCase().startsWith('data:') &&
+      item.url.length <= MAX_IMAGE_URL_LENGTH
+  );
+
+  if (uploaded.length === 0) {
+    throw new Error('Máy chủ không trả về đường dẫn ảnh hợp lệ sau khi tải lên.');
+  }
+
+  return uploaded;
+}
+
+function validateImagesBeforeSubmit(prefix) {
+  const uploadState = uploadStateMap[prefix];
+  if (uploadState.uploading) {
+    showToast('Ảnh đang được tải lên máy chủ, vui lòng chờ hoàn tất.', 'warning');
+    return null;
+  }
+
+  if (uploadState.error) {
+    showToast(
+      `Không thể gửi tin: ${uploadState.error}`,
+      'danger'
+    );
+    return null;
+  }
+
+  const images = getFinalImages(prefix);
+  for (const item of images) {
+    const url = typeof item === 'string' ? item : item.url;
+    if (url.toLowerCase().startsWith('data:')) {
+      showToast(
+        'Không hỗ trợ lưu ảnh dạng Base64. Vui lòng tải ảnh qua máy chủ hoặc nhập URL ảnh hợp lệ.',
+        'danger'
+      );
+      return null;
+    }
+    if (url.length > MAX_IMAGE_URL_LENGTH) {
+      showToast(
+        `Đường dẫn ảnh vượt quá ${MAX_IMAGE_URL_LENGTH} ký tự. Vui lòng sử dụng đường dẫn ngắn hơn.`,
+        'danger'
+      );
+      return null;
     }
   }
 
-  const results = await Promise.allSettled(files.map((f) => compressImageFile(f)));
-  return results
-    .filter((r) => r.status === 'fulfilled')
-    .map((r) => ({ url: r.value, public_id: null }));
+  return images;
 }
 
 function switchImagePickerMode(prefix, mode) {
@@ -167,16 +241,35 @@ function switchImagePickerMode(prefix, mode) {
 
 function syncImagePickerUI(prefix) {
   const images = selectedImagesMap[prefix] || [];
+  const { uploading, error } = uploadStateMap[prefix];
   const hiddenInput = document.getElementById(`${prefix}-image`);
   const previewEl = document.getElementById(`${prefix}-image-preview`);
 
   if (hiddenInput) {
     hiddenInput.value = images.map((item) => item.url).join(', ');
   }
+  updateFormUploadAvailability(prefix);
+
   if (!previewEl) return;
 
+  let statusHtml = '';
+  if (uploading) {
+    statusHtml = `
+      <div class="w-100 alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-2">
+        <div class="spinner-border spinner-border-sm" role="status"></div>
+        <span>Đang tải ảnh lên máy chủ...</span>
+      </div>
+    `;
+  } else if (error) {
+    statusHtml = `
+      <div class="w-100 alert alert-danger py-2 px-3 small mb-2">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(error)}
+      </div>
+    `;
+  }
+
   if (images.length === 0) {
-    previewEl.innerHTML = '';
+    previewEl.innerHTML = statusHtml;
     return;
   }
 
@@ -198,11 +291,14 @@ function syncImagePickerUI(prefix) {
     )
     .join('');
 
-  previewEl.innerHTML = countNote + thumbsHtml;
+  previewEl.innerHTML = statusHtml + countNote + thumbsHtml;
 }
 
 function resetImagePicker(prefix, defaultMode = 'file', initialImages = []) {
-  selectedImagesMap[prefix] = normalizeImageEntries(initialImages).slice(0, MAX_IMAGES);
+  selectedImagesMap[prefix] = normalizeImageEntries(initialImages)
+    .filter((item) => !item.url.toLowerCase().startsWith('data:'))
+    .slice(0, MAX_IMAGES);
+  uploadStateMap[prefix] = { uploading: false, error: '' };
 
   const modeSelect = document.getElementById(`${prefix}-image-mode`);
   const fileInput = document.getElementById(`${prefix}-image-file`);
@@ -213,10 +309,7 @@ function resetImagePicker(prefix, defaultMode = 'file', initialImages = []) {
   if (fileInput) fileInput.value = '';
   if (presetSelect) presetSelect.value = '';
   if (urlInput) {
-    urlInput.value = selectedImagesMap[prefix]
-      .filter((item) => !item.url.startsWith('data:'))
-      .map((item) => item.url)
-      .join(', ');
+    urlInput.value = selectedImagesMap[prefix].map((item) => item.url).join(', ');
   }
 
   switchImagePickerMode(prefix, defaultMode);
@@ -229,7 +322,11 @@ document.addEventListener('change', async (e) => {
 
   if (target.id === 'post-image-mode' || target.id === 'edit-image-mode') {
     const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    if (target.value !== 'file' && uploadStateMap[prefix].error) {
+      uploadStateMap[prefix].error = '';
+    }
     switchImagePickerMode(prefix, target.value);
+    syncImagePickerUI(prefix);
     return;
   }
 
@@ -250,19 +347,25 @@ document.addEventListener('change', async (e) => {
       showToast(`Chỉ thêm được ${remainingSlots} ảnh nữa (tối đa ${MAX_IMAGES} ảnh).`, 'warning');
     }
 
+    uploadStateMap[prefix] = { uploading: true, error: '' };
+    syncImagePickerUI(prefix);
+
     try {
-      const uploadedEntries = await uploadOrEncodeFiles(acceptedFiles);
-      if (uploadedEntries.length > 0) {
-        selectedImagesMap[prefix] = [
-          ...selectedImagesMap[prefix],
-          ...uploadedEntries
-        ].slice(0, MAX_IMAGES);
-        syncImagePickerUI(prefix);
-      } else {
-        showToast('Không thể xử lý tệp hình ảnh đã chọn.', 'danger');
-      }
+      const uploadedEntries = await uploadFilesToServer(acceptedFiles);
+      selectedImagesMap[prefix] = [
+        ...selectedImagesMap[prefix],
+        ...uploadedEntries
+      ].slice(0, MAX_IMAGES);
+      uploadStateMap[prefix] = { uploading: false, error: '' };
     } catch (err) {
-      showToast(err.message, 'danger');
+      uploadStateMap[prefix] = {
+        uploading: false,
+        error: err.message || 'Không thể tải ảnh lên máy chủ.'
+      };
+      showToast(uploadStateMap[prefix].error, 'danger');
+    } finally {
+      uploadStateMap[prefix].uploading = false;
+      syncImagePickerUI(prefix);
     }
     return;
   }
@@ -273,9 +376,14 @@ document.addEventListener('change', async (e) => {
     target.value = '';
     if (!url) return;
 
-    if (selectedImagesMap[prefix].some((item) => item.url === url)) return;
+    uploadStateMap[prefix].error = '';
+    if (selectedImagesMap[prefix].some((item) => item.url === url)) {
+      syncImagePickerUI(prefix);
+      return;
+    }
     if (selectedImagesMap[prefix].length >= MAX_IMAGES) {
       showToast(`Mỗi sản phẩm chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`, 'warning');
+      syncImagePickerUI(prefix);
       return;
     }
 
@@ -288,22 +396,20 @@ document.addEventListener('input', (e) => {
   const target = e.target;
   if (target.id === 'post-image-url-input' || target.id === 'edit-image-url-input') {
     const prefix = target.id.startsWith('post-') ? 'post' : 'edit';
+    uploadStateMap[prefix].error = '';
+
     const existingByUrl = new Map(
       selectedImagesMap[prefix].map((item) => [item.url, item.public_id])
-    );
-    const localBase64 = selectedImagesMap[prefix].filter((item) =>
-      item.url.startsWith('data:')
     );
     const typedEntries = splitUrlText(target.value).map((url) => ({
       url,
       public_id: existingByUrl.get(url) || null
     }));
 
-    const combined = [...localBase64, ...typedEntries];
-    if (combined.length > MAX_IMAGES) {
+    if (typedEntries.length > MAX_IMAGES) {
       showToast(`Mỗi sản phẩm chỉ lưu tối đa ${MAX_IMAGES} ảnh đầu tiên.`, 'warning');
     }
-    selectedImagesMap[prefix] = combined.slice(0, MAX_IMAGES);
+    selectedImagesMap[prefix] = typedEntries.slice(0, MAX_IMAGES);
     syncImagePickerUI(prefix);
   }
 });
@@ -314,14 +420,11 @@ document.addEventListener('click', (e) => {
 
   const prefix = removeBtn.dataset.removePreviewPrefix;
   const idx = Number(removeBtn.dataset.removePreviewIdx);
-  const removed = selectedImagesMap[prefix].splice(idx, 1)[0];
+  selectedImagesMap[prefix].splice(idx, 1);
 
   const urlInput = document.getElementById(`${prefix}-image-url-input`);
-  if (urlInput && removed && !removed.url.startsWith('data:')) {
-    urlInput.value = selectedImagesMap[prefix]
-      .filter((item) => !item.url.startsWith('data:'))
-      .map((item) => item.url)
-      .join(', ');
+  if (urlInput) {
+    urlInput.value = selectedImagesMap[prefix].map((item) => item.url).join(', ');
   }
 
   syncImagePickerUI(prefix);
@@ -458,6 +561,9 @@ export async function handlePostProduct(e) {
     return;
   }
 
+  const validatedImages = validateImagesBeforeSubmit('post');
+  if (!validatedImages) return;
+
   const categoryVal = document.getElementById('post-category')?.value;
   const catObj = getCategoryByValue(categoryVal);
 
@@ -470,7 +576,7 @@ export async function handlePostProduct(e) {
       'like_new'
     ),
     price: Number(document.getElementById('post-price')?.value),
-    images: getFinalImages('post'),
+    images: validatedImages,
     description: document.getElementById('post-description')?.value.trim()
   };
 
@@ -497,6 +603,7 @@ export async function handlePostProduct(e) {
     showToast(err.message, 'danger');
   } finally {
     setSubmitButtonLoading(e.target, false);
+    updateFormUploadAvailability('post');
   }
 }
 
@@ -544,6 +651,10 @@ export async function openEditProductModal(product) {
 
 export async function handleEditProduct(e) {
   e.preventDefault();
+
+  const validatedImages = validateImagesBeforeSubmit('edit');
+  if (!validatedImages) return;
+
   const id = document.getElementById('edit-id')?.value;
   const categoryVal = document.getElementById('edit-category')?.value;
   const catObj = getCategoryByValue(categoryVal);
@@ -557,7 +668,7 @@ export async function handleEditProduct(e) {
       'good'
     ),
     price: Number(document.getElementById('edit-price')?.value),
-    images: getFinalImages('edit'),
+    images: validatedImages,
     description: document.getElementById('edit-description')?.value.trim()
   };
 
@@ -579,6 +690,7 @@ export async function handleEditProduct(e) {
     showToast(err.message, 'danger');
   } finally {
     setSubmitButtonLoading(e.target, false);
+    updateFormUploadAvailability('edit');
   }
 }
 

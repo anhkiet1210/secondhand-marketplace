@@ -25,7 +25,12 @@ from app.config import get_jwt_secret
 from app.auth import token_required
 from app.routes.payment import payment_bp
 from app.routes.chat import chat_bp, register_socket_events
-from app.services.cloudinary_service import upload_image, delete_image_by_public_id
+from app.services.cloudinary_service import (
+    CloudinaryNotConfiguredError,
+    delete_image_by_public_id,
+    is_configured as cloudinary_is_configured,
+    upload_image,
+)
 
 app = Flask(__name__)
 CORS(app)
@@ -57,6 +62,17 @@ def get_json_dict() -> dict:
     parsed = request.get_json(silent=True)
     return parsed if isinstance(parsed, dict) else {}
 
+def _is_valid_image_header(file_storage) -> bool:
+    """Kiểm tra magic bytes của ảnh JPG, PNG, WEBP và reset con trỏ tệp về đầu."""
+    header = file_storage.read(12)
+    file_storage.seek(0)
+    if len(header) < 12:
+        return False
+
+    is_jpeg = header.startswith(b'\xff\xd8\xff')
+    is_png = header.startswith(b'\x89PNG\r\n\x1a\n')
+    is_webp = header[:4] == b'RIFF' and header[8:12] == b'WEBP'
+    return is_jpeg or is_png or is_webp
 
 def parse_positive_int(value):
     """Kiểm tra và chuyển đổi sang số nguyên dương (loại trừ bool, số <= 0, float, chuỗi không hợp lệ)."""
@@ -1143,16 +1159,20 @@ def moderate_product(current_user, product_id):
     except Exception as e:
         return server_error_response("moderate_product", e, "Lỗi khi duyệt tin đăng!")
 
-
 # 22. API Upload hình ảnh sản phẩm lên Cloudinary (Yêu cầu đăng nhập)
 @app.route('/api/upload', methods=['POST'])
 @token_required
 def upload_images(current_user):
+    if not cloudinary_is_configured:
+        return jsonify({
+            "message": "Dịch vụ lưu trữ ảnh (Cloudinary) chưa được cấu hình trên máy chủ!"
+        }), 503
+
     if 'images' not in request.files:
         return jsonify({"message": "Không tìm thấy tệp hình ảnh nào được gửi lên!"}), 400
 
     files = request.files.getlist('images')
-    valid_files = [f for f in files if f and f.filename.strip() != '']
+    valid_files = [f for f in files if f and f.filename and f.filename.strip() != '']
 
     if len(valid_files) == 0:
         return jsonify({"message": "Vui lòng chọn ít nhất 1 hình ảnh!"}), 400
@@ -1161,7 +1181,7 @@ def upload_images(current_user):
         return jsonify({"message": "Chỉ được phép tải lên tối đa 3 hình ảnh cho mỗi sản phẩm!"}), 400
 
     allowed_extensions = {'jpg', 'jpeg', 'png', 'webp'}
-    max_file_size = 5 * 1024 * 1024  # 5MB
+    max_file_size = 5 * 1024 * 1024  # 5MB / ảnh
 
     for file in valid_files:
         ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
@@ -1173,20 +1193,33 @@ def upload_images(current_user):
         file.seek(0, os.SEEK_END)
         file_size = file.tell()
         file.seek(0)
+
+        if file_size == 0:
+            return jsonify({
+                "message": f"Tệp '{file.filename}' bị rỗng, không thể tải lên!"
+            }), 400
+
         if file_size > max_file_size:
             return jsonify({
                 "message": f"Tệp '{file.filename}' vượt quá dung lượng tối đa 5MB!"
+            }), 413
+
+        if not _is_valid_image_header(file):
+            return jsonify({
+                "message": f"Nội dung tệp '{file.filename}' không phải định dạng ảnh JPG, PNG hoặc WEBP hợp lệ!"
             }), 400
 
     uploaded_images = []
     try:
         for file in valid_files:
             result = upload_image(file)
-            if result and result.get('url'):
-                uploaded_images.append({
-                    "url": result['url'],
-                    "public_id": result.get('public_id')
-                })
+            if not result or not result.get('url'):
+                raise RuntimeError("Cloudinary không trả về đường dẫn ảnh hợp lệ.")
+
+            uploaded_images.append({
+                "url": result['url'],
+                "public_id": result.get('public_id')
+            })
 
         return jsonify({
             "status": "success",
@@ -1194,9 +1227,14 @@ def upload_images(current_user):
             "images": uploaded_images,
             "urls": [img['url'] for img in uploaded_images]
         }), 200
+    except CloudinaryNotConfiguredError as e:
+        return jsonify({"message": str(e)}), 503
     except Exception as e:
+        # Rollback các ảnh đã tải thành công trong cùng request để tránh ảnh rác
+        for img in uploaded_images:
+            if img.get('public_id'):
+                delete_image_by_public_id(img['public_id'])
         return server_error_response("upload_images", e, "Lỗi khi tải ảnh lên Cloudinary!")
-
 
 # 23. API Lấy chi tiết một tin đăng của chính người bán (phục vụ form Chỉnh sửa)
 @app.route('/api/seller/products/<int:product_id>', methods=['GET'])
