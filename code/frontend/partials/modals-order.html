@@ -43,17 +43,26 @@
 
 <!-- VietQR Payment Modal -->
 <div class="modal fade" id="vietqrModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content rm-modal">
       <div class="modal-header">
         <h5 class="modal-title fw-bold">Thanh toán VietQR</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
       </div>
       <div class="modal-body">
+        <div id="vietqr-split-note" class="alert alert-info py-2 px-3 small text-start mb-3 d-none"></div>
+
+        <div id="vietqr-status-box" class="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-center gap-2 mb-3">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
+          <span id="vietqr-status-text">Đang chờ xác nhận chuyển khoản...</span>
+        </div>
+
         <div class="vietqr-card text-center">
-          <p class="small text-muted mb-2">Quét mã bằng ứng dụng ngân hàng để thanh toán đơn <strong id="vietqr-order-code"></strong></p>
+          <p class="small text-muted mb-2">
+            Quét mã bằng ứng dụng ngân hàng để thanh toán đơn <strong id="vietqr-order-code"></strong>
+          </p>
           <img id="vietqr-img" src="" alt="Mã VietQR" class="vietqr-img mb-3" />
-          <div class="vietqr-details text-start">
+          <div class="vietqr-details text-start mb-3">
             <div class="d-flex justify-content-between py-1 border-bottom">
               <span class="text-muted small">Ngân hàng</span>
               <strong class="small" id="vietqr-bank">MB Bank</strong>
@@ -66,15 +75,36 @@
               <span class="text-muted small">Số tiền</span>
               <strong class="small text-primary" id="vietqr-amount">0₫</strong>
             </div>
-            <div class="d-flex justify-content-between py-1">
+            <div class="d-flex justify-content-between align-items-center py-1 gap-2">
               <span class="text-muted small">Nội dung CK</span>
-              <strong class="small" id="vietqr-content">RM-ORDER</strong>
+              <div class="d-flex align-items-center gap-2">
+                <strong class="small" id="vietqr-content">RM-ORDER</strong>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary py-0 px-2"
+                  id="btn-copy-vietqr-content"
+                  title="Sao chép nội dung chuyển khoản"
+                  aria-label="Sao chép nội dung chuyển khoản"
+                >
+                  <i class="bi bi-clipboard"></i>
+                </button>
+              </div>
             </div>
           </div>
         </div>
+
+        <div id="vietqr-shipping-info" class="border rounded bg-light p-2 px-3 small text-start d-none"></div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn rm-btn-primary w-100" data-bs-dismiss="modal">Tôi đã chuyển khoản</button>
+      <div class="modal-footer flex-column gap-2">
+        <button type="button" class="btn rm-btn-primary w-100 m-0" id="btn-check-payment-now">
+          <i class="bi bi-arrow-repeat me-1"></i>Tôi đã chuyển khoản
+        </button>
+        <button type="button" class="btn btn-outline-success w-100 m-0 d-none" id="btn-simulate-payment" hidden>
+          <i class="bi bi-lightning-charge me-1"></i>Giả lập thanh toán thành công
+        </button>
+        <button type="button" class="btn btn-outline-secondary w-100 m-0" data-bs-dismiss="modal">
+          Đóng
+        </button>
       </div>
     </div>
   </div>

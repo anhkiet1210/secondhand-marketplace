@@ -275,6 +275,11 @@ async function onPaymentConfirmed(orderId) {
   confirmedOrderId = orderId;
 
   stopPaymentPolling();
+  const checkBtn = document.getElementById('btn-check-payment-now');
+  const simBtn = document.getElementById('btn-simulate-payment');
+  if (checkBtn) checkBtn.disabled = true;
+  if (simBtn) simBtn.disabled = true;
+
   setVietQRStatusUI('paid', 'Thanh toán thành công! Đơn hàng đã được xác nhận.');
   showToast(`Đơn hàng #RM${orderId} đã thanh toán thành công!`, 'success');
 
@@ -427,7 +432,7 @@ export async function openVietQRModal(order = {}, totalSplitOrders = 1) {
     const bankName = qrData.bank_id || '';
     const accountNo = qrData.account_no || '';
     const qrUrl = qrData.qr_url;
-    const showSimulateBtn = Boolean(res?.simulation_enabled);
+    const showSimulateBtn = res?.simulation_enabled === true;
 
     setTextById('vietqr-order-code', `#${orderLabel}`);
     const qrImg = document.getElementById('vietqr-img');
@@ -437,9 +442,14 @@ export async function openVietQRModal(order = {}, totalSplitOrders = 1) {
     setTextById('vietqr-amount', formatPrice(amount));
     setTextById('vietqr-content', content);
 
+    const checkBtn = document.getElementById('btn-check-payment-now');
+    if (checkBtn) checkBtn.disabled = false;
+
     const simBtn = document.getElementById('btn-simulate-payment');
     if (simBtn) {
+      simBtn.hidden = !showSimulateBtn;
       simBtn.classList.toggle('d-none', !showSimulateBtn);
+      simBtn.disabled = false;
     }
 
     const splitNoteEl = document.getElementById('vietqr-split-note');
@@ -503,8 +513,16 @@ async function copyTextToClipboard(text) {
 }
 
 document.addEventListener('click', async (e) => {
-  if (e.target.closest('#btn-check-payment-now') && activePaymentOrderId) {
-    await checkPaymentStatusOnce(activePaymentOrderId, false);
+  const checkBtn = e.target.closest('#btn-check-payment-now');
+  if (checkBtn && activePaymentOrderId) {
+    checkBtn.disabled = true;
+    try {
+      await checkPaymentStatusOnce(activePaymentOrderId, false);
+    } finally {
+      if (confirmedOrderId !== activePaymentOrderId) {
+        checkBtn.disabled = false;
+      }
+    }
     return;
   }
 
@@ -536,7 +554,9 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       showToast(err.message, 'danger');
     } finally {
-      simBtn.disabled = false;
+      if (confirmedOrderId !== activePaymentOrderId) {
+        simBtn.disabled = false;
+      }
     }
   }
 });
@@ -546,5 +566,12 @@ document.addEventListener('hidden.bs.modal', (e) => {
     stopPaymentPolling();
     activePaymentOrderId = null;
     confirmedOrderId = null;
+
+    const simBtn = document.getElementById('btn-simulate-payment');
+    if (simBtn) {
+      simBtn.hidden = true;
+      simBtn.classList.add('d-none');
+      simBtn.disabled = false;
+    }
   }
 });
