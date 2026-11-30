@@ -25,18 +25,20 @@ secondhand-marketplace/
 │   ├── migrate_tv6.py                 <-- Bổ sung bảng MESSAGES, PAYMENTS, cột public_id, ORDERS.note, bỏ UNIQUE của ORDER_ITEMS.product_id và index
 │   ├── seed_sample_products.py        <-- Nạp sản phẩm mẫu
 │   └── backup_db.py                   <-- Sao lưu cơ sở dữ liệu
-└── code/
-    ├── backend/
-    │   ├── main.py                    <-- Điểm khởi chạy Flask REST API + Socket.IO
-    │   ├── app/                       <-- config, database (connection pool), routes (chat, payment), services
-    │   ├── tests/                     <-- Bộ kiểm thử pytest
-    │   ├── .env.example               <-- Tệp mẫu cấu hình biến môi trường
-    │   └── requirements.txt           <-- Danh sách thư viện Python cần cài
-    └── frontend/
-        ├── index.html                 <-- Giao diện chính (SPA)
-        ├── partials/                  <-- Các khối HTML (navbar, modal, ...)
-        ├── css/                       <-- Stylesheet theo thành phần
-        └── js/                        <-- Logic (modules, services, utils)
+├── code/
+│   ├── backend/
+│   │   ├── main.py                    <-- Điểm khởi chạy Flask REST API + Socket.IO
+│   │   ├── app/                       <-- config, database (connection pool), routes (chat, payment), services
+│   │   ├── tests/                     <-- Bộ kiểm thử pytest
+│   │   ├── .env.example               <-- Tệp mẫu cấu hình biến môi trường
+│   │   └── requirements.txt           <-- Danh sách thư viện Python cần cài
+│   └── frontend/
+│       ├── index.html                 <-- Giao diện chính (SPA)
+│       ├── partials/                  <-- Các khối HTML (navbar, modal, ...)
+│       ├── css/                       <-- Stylesheet theo thành phần
+│       └── js/                        <-- Logic (modules, services, utils)
+└── scripts/
+    └── create_admin.py                <-- Tạo mới hoặc nâng quyền tài khoản Admin        
 ```
 
 ---
@@ -127,7 +129,12 @@ SOCKETIO_ASYNC_MODE=gevent
    python ../../database/migrate_tv6.py
    ```
    *(Không chạy `optimize_and_extra_features.sql` trên MySQL 8: tệp đó dùng cú pháp `IF NOT EXISTS` của MariaDB.)*
-6. Khởi chạy server Back-end:
+
+6. *(Tùy chọn)* Tạo tài khoản Quản trị viên (Admin) để dùng các API duyệt tin (`GET/PATCH /api/admin/products`) hoặc hủy/hoàn tiền đơn hàng đã thanh toán:
+   ```bash
+   python ../../scripts/create_admin.py
+   
+7. Khởi chạy server Back-end:
    ```bash
    python main.py
    ```

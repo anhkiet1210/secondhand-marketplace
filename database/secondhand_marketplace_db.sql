@@ -21,6 +21,18 @@ CREATE TABLE CATEGORIES (
     slug VARCHAR(100) UNIQUE NOT NULL
 );
 
+INSERT INTO CATEGORIES (id, name, slug) VALUES
+    (1, 'Giáo trình & Sách', 'giao-trinh-sach'),
+    (2, 'Đồ điện tử', 'do-dien-tu'),
+    (3, 'Đồ dùng phòng trọ', 'do-dung-phong-tro'),
+    (4, 'Thời trang & Phụ kiện', 'thoi-trang-phu-kien'),
+    (5, 'Xe cộ & Di chuyển', 'xe-co-di-chuyen'),
+    (6, 'Thể thao & Giải trí', 'the-thao-giai-tri'),
+    (7, 'Khác', 'khac')
+ON DUPLICATE KEY UPDATE
+    name = VALUES(name),
+    slug = VALUES(slug);
+
 CREATE TABLE PRODUCTS (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     seller_id BIGINT NOT NULL,
