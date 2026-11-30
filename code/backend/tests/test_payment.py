@@ -75,13 +75,23 @@ def _executed_sql(cursor):
     return [str(call.args[0]) for call in cursor.execute.call_args_list]
 
 
-def _has_write_sql(cursor):
+def _has_write_sql(cursor, *, exclude_audit_logs: bool = False):
     """Kiểm tra có câu lệnh ghi dữ liệu (INSERT/UPDATE/DELETE) hay không, tránh khớp nhầm SELECT ... FOR UPDATE."""
+    for sql in _executed_sql(cursor):
+        normalized = " ".join(sql.upper().split())
+        if not normalized.startswith(("INSERT", "UPDATE", "DELETE")):
+            continue
+        if exclude_audit_logs and "PAYMENT_LOGS" in normalized:
+            continue
+        return True
+    return False
+
+def _has_audit_log_insert(cursor):
+    """Kiểm tra đã ghi bản ghi đối soát vào bảng PAYMENT_LOGS hay chưa."""
     return any(
-        sql.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        "INSERT INTO PAYMENT_LOGS" in " ".join(sql.upper().split())
         for sql in _executed_sql(cursor)
     )
-
 
 def _sign(raw_bytes: bytes, secret: str = WEBHOOK_SECRET) -> str:
     return hmac.new(secret.encode("utf-8"), raw_bytes, hashlib.sha256).hexdigest()
@@ -564,7 +574,8 @@ def test_webhook_rejects_underpaid_amount_and_logs_alert(client, webhook_secret,
 
     assert res.status_code == 400
     assert res.get_json()["manual_refund_required"] is True
-    assert not any("UPDATE ORDERS" in sql for sql in _executed_sql(cursor))
+    assert not _has_write_sql(cursor, exclude_audit_logs=True)
+    assert _has_audit_log_insert(cursor)
     assert "MANUAL_REFUND_REQUIRED" in caplog.text
     assert "underpaid_webhook_amount" in caplog.text
 
@@ -583,6 +594,7 @@ def test_webhook_overpaid_amount_logs_alert_and_confirms_order(client, webhook_s
     sql_list = _executed_sql(cursor)
     assert any("UPDATE PAYMENTS" in sql for sql in sql_list)
     assert any("UPDATE ORDERS" in sql for sql in sql_list)
+    assert _has_audit_log_insert(cursor)
 
 
 def test_webhook_rejects_cancelled_order(client, webhook_secret, caplog):
@@ -594,7 +606,8 @@ def test_webhook_rejects_cancelled_order(client, webhook_secret, caplog):
 
     assert res.status_code == 400
     assert res.get_json()["manual_refund_required"] is True
-    assert not _has_write_sql(cursor)
+    assert not _has_write_sql(cursor, exclude_audit_logs=True)
+    assert _has_audit_log_insert(cursor)
     assert "MANUAL_REFUND_REQUIRED" in caplog.text
     assert "webhook_received_for_cancelled_or_refunded_order" in caplog.text
 
@@ -608,7 +621,8 @@ def test_webhook_rejects_refunded_payment(client, webhook_secret, caplog):
 
     assert res.status_code == 400
     assert res.get_json()["manual_refund_required"] is True
-    assert not _has_write_sql(cursor)
+    assert not _has_write_sql(cursor, exclude_audit_logs=True)
+    assert _has_audit_log_insert(cursor)
     assert "MANUAL_REFUND_REQUIRED" in caplog.text
     assert "webhook_received_for_cancelled_or_refunded_order" in caplog.text
 

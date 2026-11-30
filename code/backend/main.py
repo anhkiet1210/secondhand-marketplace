@@ -97,9 +97,16 @@ def create_app(test_config: dict | None = None) -> Flask:
     flask_app.register_blueprint(payment_bp)
     flask_app.register_blueprint(chat_bp)
 
+    MAX_SINGLE_IMAGE_SIZE = 5 * 1024 * 1024
+    MAX_UPLOAD_IMAGES = 3
+    # 16MB cho tổng HTTP request (3 ảnh x 5MB + 1MB multipart overhead)
+    flask_app.config["MAX_CONTENT_LENGTH"] = (MAX_SINGLE_IMAGE_SIZE * MAX_UPLOAD_IMAGES) + (1 * 1024 * 1024)
+
     @flask_app.errorhandler(413)
-    def handle_file_too_large(_error):
-        return jsonify({"message": "Ảnh vượt quá giới hạn 5MB"}), 413
+    def handle_request_entity_too_large(_err):
+        return jsonify({
+            "error": "Tổng dung lượng tải lên vượt quá giới hạn 16MB (tối đa 3 ảnh, mỗi ảnh không quá 5MB)."
+        }), 413
 
     @flask_app.errorhandler(429)
     def handle_rate_limit_exceeded(_error):
@@ -1058,6 +1065,13 @@ def update_order_status(current_user, order_id):
             )
             payment = cursor.fetchone()
             is_paid = bool(payment and payment['status'] == 'completed')
+
+            # Chặn hoàn thành đơn khi giao dịch VietQR chưa ở trạng thái 'completed'
+            if new_status == 'completed' and not is_paid:
+                conn.rollback()
+                return jsonify({
+                    "message": "Đơn hàng chưa được thanh toán qua VietQR, không thể đánh dấu hoàn thành!"
+                }), 400
 
             # Phân quyền chuyển trạng thái
             if is_buyer and not is_seller and not is_admin:

@@ -244,6 +244,33 @@ export function handleIncomingMessage(msg) {
   );
 }
 
+export async function handleIncomingChatMessage(msg) {
+  const chatModalEl = document.getElementById('chatModal');
+  const isChatOpen = Boolean(chatModalEl?.classList.contains('show'));
+  const isFromActivePartner =
+    isChatOpen &&
+    activePartnerId != null &&
+    String(msg?.sender_id) === String(activePartnerId);
+
+  if (isFromActivePartner) {
+    appendMessageToChatUI(msg); // hàm append bong bóng chat hiện có của bạn
+    try {
+      const res = await apiRequest(`/chat/read/${activePartnerId}`, { method: 'PATCH' });
+      if (typeof res?.total_unread === 'number') {
+        setInboxBadgeCount(res.total_unread);
+      } else {
+        await refreshInboxBadge();
+      }
+    } catch {
+      // Không chặn hiển thị tin nhắn nếu lỗi mạng khi đánh dấu đã đọc
+    }
+    return;
+  }
+
+  // Nếu không đang mở đúng cuộc hội thoại này -> cập nhật lại badge hộp thư
+  await refreshInboxBadge();
+}
+
 export async function handleSendMessage(e) {
   e.preventDefault();
   const input = document.getElementById('chat-input');

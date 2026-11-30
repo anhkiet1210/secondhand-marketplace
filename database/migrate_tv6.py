@@ -152,6 +152,7 @@ def run_migration():
             HAVING COUNT(*) = 1 AND UPPER(MAX(COLUMN_NAME)) = 'PRODUCT_ID'
             """
         )
+
         unique_product_indexes = [row[0] for row in cursor.fetchall()]
         add_index_if_not_exists("ORDER_ITEMS", "idx_order_items_product", "product_id")
         if unique_product_indexes:
@@ -161,6 +162,24 @@ def run_migration():
                 print(f"-> Dropped UNIQUE index {index_name} on ORDER_ITEMS.product_id")
         else:
             print("-> ORDER_ITEMS.product_id is not UNIQUE (OK)")
+
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS PAYMENT_LOGS (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                order_id BIGINT NULL,
+                payment_id BIGINT NULL,
+                event_type VARCHAR(64) NOT NULL,
+                reason VARCHAR(128) NOT NULL,
+                paid_amount DECIMAL(15, 2) NULL,
+                expected_amount DECIMAL(15, 2) NULL,
+                raw_payload TEXT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_payment_logs_order (order_id),
+                INDEX idx_payment_logs_event (event_type)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            """
+        )
 
         print("=== TV6 Migration Completed Successfully! ===")
     finally:

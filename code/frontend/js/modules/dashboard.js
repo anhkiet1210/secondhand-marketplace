@@ -64,6 +64,34 @@ function renderShippingInfo(order) {
   `;
 }
 
+function renderOrderItems(order) {
+  const items = Array.isArray(order?.items) ? order.items : [];
+  if (items.length === 0) return '';
+
+  const rowsHtml = items
+    .map((item) => {
+      const thumb = item.thumbnail || item.image_url || item.image || PLACEHOLDER_IMG;
+      const title = item.title_snapshot || item.title || 'Sản phẩm';
+      const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+      const unitPrice = item.price_snapshot ?? item.price ?? 0;
+
+      return `
+        <div class="d-flex align-items-center gap-2 py-1 border-top">
+          <img src="${escapeHtml(thumb)}" alt="${escapeHtml(title)}"
+            width="44" height="44" class="rounded border object-fit-cover flex-shrink-0"
+            onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'" />
+          <div class="min-w-0 flex-grow-1">
+            <div class="small fw-semibold text-truncate">${escapeHtml(title)}</div>
+            <div class="small text-muted">Số lượng: x ${qty} · Đơn giá: ${formatPrice(unitPrice)}</div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `<div class="mt-2 pt-1">${rowsHtml}</div>`;
+}
+
 async function toggleProductVisibility(productId, btn) {
   if (btn) btn.disabled = true;
   try {
@@ -212,8 +240,8 @@ export async function loadBuyOrders() {
         const canCancel = status === 'pending' && !paid;
 
         return `
-          <div class="rm-order-card d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
+          <div class="rm-order-card d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div class="flex-grow-1 min-w-0">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="fw-bold">Đơn hàng #RM${escapeHtml(o.id)}</span>
                 ${renderPaymentStatusBadge(o)}
@@ -221,7 +249,8 @@ export async function loadBuyOrders() {
               <div class="small text-muted mt-1">Trạng thái đơn: ${renderOrderStatusText(status)}</div>
               ${renderShippingInfo(o)}
               ${o.note ? `<div class="small text-muted">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
-              <div class="fw-bold text-primary mt-1">${formatPrice(o.total_amount ?? o.total)}</div>
+              ${renderOrderItems(o)}
+              <div class="fw-bold text-primary mt-2">Tổng cộng: ${formatPrice(o.total_amount ?? o.total)}</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
               ${
@@ -279,12 +308,12 @@ export async function loadSellOrders() {
         const status = o.status || 'pending';
         const paid = isOrderPaid(o);
         const canConfirm = status === 'pending';
-        const canComplete = status === 'pending' || status === 'confirmed';
+        const showComplete = status === 'pending' || status === 'confirmed';
         const canCancel = (status === 'pending' || status === 'confirmed') && !paid;
 
         return `
-          <div class="rm-order-card d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
+          <div class="rm-order-card d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div class="flex-grow-1 min-w-0">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="fw-bold">Đơn bán #RM${escapeHtml(o.id)}</span>
                 ${renderPaymentStatusBadge(o)}
@@ -293,7 +322,8 @@ export async function loadSellOrders() {
               <div class="small text-muted">Trạng thái đơn: ${renderOrderStatusText(status)}</div>
               ${renderShippingInfo(o)}
               ${o.note ? `<div class="small text-muted">Ghi chú: ${escapeHtml(o.note)}</div>` : ''}
-              <div class="fw-bold text-primary mt-1">${formatPrice(o.total_amount ?? o.total)}</div>
+              ${renderOrderItems(o)}
+              <div class="fw-bold text-primary mt-2">Tổng cộng: ${formatPrice(o.total_amount ?? o.total)}</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
               ${
@@ -305,9 +335,10 @@ export async function loadSellOrders() {
                   : ''
               }
               ${
-                canComplete
+                showComplete
                   ? `<button type="button" class="btn btn-success btn-sm"
-                      data-seller-order-id="${escapeHtml(o.id)}" data-order-action="completed">
+                      data-seller-order-id="${escapeHtml(o.id)}" data-order-action="completed"
+                      ${!paid ? 'disabled title="Chỉ có thể hoàn thành sau khi đơn đã được thanh toán VietQR"' : ''}>
                       <i class="bi bi-check-circle me-1"></i>Hoàn thành
                      </button>`
                   : ''
