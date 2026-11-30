@@ -162,3 +162,19 @@ export function logout() {
   showMarketplaceView({ navId: 'nav-all-products' });
   showToast('Đã đăng xuất và làm trống giỏ hàng.', 'info');
 }
+
+window.addEventListener('auth:expired', (event) => {
+  state.buyOrdersMap.clear();
+  localStorage.removeItem('rm_cart');
+
+  disconnectSocket();
+  renderAuthNav();
+  updateCartBadge();
+  renderCartModal();
+  setInboxBadgeCount(0);
+  showMarketplaceView({ navId: 'nav-all-products' });
+
+  const msg =
+    event?.detail?.message || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  showToast(msg, 'warning');
+});

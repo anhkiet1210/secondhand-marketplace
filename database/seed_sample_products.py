@@ -31,10 +31,10 @@ def ensure_categories(cursor):
 
 def seed_data():
     db_password = os.getenv("DB_PASSWORD")
-    if db_password is None:
+    if db_password is None or db_password.strip() == "nhap_mat_khau_mysql_cua_ban":
         print(
-            "[LỖI] Chưa cấu hình DB_PASSWORD trong code/backend/.env. "
-            "Vui lòng tạo tệp .env từ .env.example trước khi chạy seed.",
+            "[LỖI CẤU HÌNH] Chưa thiết lập DB_PASSWORD hợp lệ.\n"
+            "Vui lòng tạo tệp code/backend/.env từ .env.example và điền mật khẩu MySQL của bạn trước khi chạy seed.",
             file=sys.stderr,
         )
         sys.exit(1)

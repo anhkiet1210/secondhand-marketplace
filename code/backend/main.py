@@ -71,6 +71,7 @@ def _validate_secrets(flask_app: Flask) -> None:
 def create_app(test_config: dict | None = None) -> Flask:
     flask_app = Flask(__name__)
     flask_app.debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    flask_app.testing = os.getenv("FLASK_TESTING", "false").lower() == "true"
     flask_app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5MB
 
     if test_config:
@@ -110,22 +111,6 @@ def create_app(test_config: dict | None = None) -> Flask:
 
 
 app = create_app()
-
-CORS(app)
-
-# Cấu hình WebSockets SocketIO cho tính năng Chat & Thông báo thanh toán thời gian thực
-socketio = SocketIO(
-    app,
-    cors_allowed_origins="*",
-    async_mode=ASYNC_MODE,
-    ping_timeout=60,
-    ping_interval=25
-)
-register_socket_events(socketio)
-
-# Đăng ký các Blueprint tính năng phụ
-app.register_blueprint(payment_bp)
-app.register_blueprint(chat_bp)
 
 
 def server_error_response(context: str, exc: Exception, public_message: str = "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau!"):
@@ -603,7 +588,6 @@ def get_product_detail(product_id):
                 "seller": {
                     "id": row['seller_id'],
                     "full_name": row['seller_name'],
-                    "phone": row['seller_phone'],
                     "joined_at": row['seller_joined_at'].isoformat() if row['seller_joined_at'] else None
                 },
                 "images": images
