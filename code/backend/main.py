@@ -1,5 +1,6 @@
 import os
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # 1. Tải biến môi trường từ .env TRƯỚC khi đọc SOCKETIO_ASYNC_MODE và monkey.patch_all()
 load_dotenv()
@@ -73,6 +74,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     flask_app.debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
     flask_app.testing = os.getenv("FLASK_TESTING", "false").lower() == "true"
     flask_app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5MB
+    flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     if test_config:
         flask_app.config.update(test_config)
