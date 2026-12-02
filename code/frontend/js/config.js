@@ -3,7 +3,7 @@ const IS_LOCAL =
   window.location.hostname === 'localhost' ||
   window.location.hostname === '::1';
 
-const DEFAULT_PROD_API = 'https://secondhand-marketplace-api.onrender.com';
+const DEFAULT_PROD_API = 'https://secondhand-marketplace-moz6.onrender.com';
 
 export const API_ORIGIN =
   window.__API_ORIGIN__ ||
